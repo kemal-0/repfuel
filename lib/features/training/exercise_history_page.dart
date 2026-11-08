@@ -37,7 +37,10 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     final perSet = await _settings.volumeTracking();
     if (!mounted) return;
     setState(() {
-      _sessions = sessions;
+      _sessions = [
+        for (final session in sessions)
+          if (session.top(_kind) != null) session,
+      ];
       _perSet = perSet;
       _loading = false;
     });

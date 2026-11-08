@@ -407,7 +407,7 @@ class _SlotDialogState extends State<_SlotDialog> {
               decoration: InputDecoration(
                 labelText: 'Type',
                 helperText: _kindLocked
-                    ? 'Locked because this exercise has logs'
+                    ? 'Locked because this exercise has logged sets'
                     : null,
               ),
               items: [

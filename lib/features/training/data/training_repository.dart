@@ -226,7 +226,7 @@ class TrainingRepository {
   Future<List<ExerciseDef>> catalog() async {
     final db = await _source.database;
     final rows = await db.rawQuery('''
-      SELECT d.id, d.name, d.kind, COUNT(s.id) AS log_count
+      SELECT d.id, d.name, d.kind, COUNT(s.amount) AS log_count
       FROM exercise_defs d
       LEFT JOIN set_logs s ON s.def_id = d.id
       GROUP BY d.id
@@ -340,7 +340,7 @@ class TrainingRepository {
     final defId = rows.first['id'] as int;
     if (rows.first['kind'] != slot.kind.name) {
       final logs = await txn.rawQuery(
-        'SELECT COUNT(*) AS n FROM set_logs WHERE def_id = ?',
+        'SELECT COUNT(amount) AS n FROM set_logs WHERE def_id = ?',
         [defId],
       );
       if (logs.first['n'] == 0) {
