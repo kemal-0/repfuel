@@ -1,6 +1,7 @@
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/diary/amount_sheet.dart';
 import 'package:custom_tracker/features/diary/text_entry_sheet.dart';
+import 'package:custom_tracker/features/food_ai/describe_meal_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/features/food_search/food_search_page.dart';
@@ -106,6 +107,17 @@ class _MealSheetState extends State<MealSheet> {
     await _load();
   }
 
+  Future<void> _describe() async {
+    final logged = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            DescribeMealPage(loggedAt: _timestamp(), meal: widget.meal),
+      ),
+    );
+    if (logged != true || !mounted) return;
+    await _load();
+  }
+
   Future<void> _addPhoto() async {
     final logged = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -207,12 +219,20 @@ class _MealSheetState extends State<MealSheet> {
                     label: const Text('Photo'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _describe,
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('Describe'),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: _addFood,
                     icon: const Icon(Icons.add),
-                    label: const Text('Add food'),
+                    label: const Text('Add'),
                   ),
                 ),
               ],

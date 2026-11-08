@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
+import 'package:custom_tracker/features/food_ai/meal_review_page.dart';
+import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
+import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
-import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -21,12 +24,14 @@ class PhotoMealPage extends StatefulWidget {
 
 class _PhotoMealPageState extends State<PhotoMealPage> {
   static const _api = MealAi();
-  static final _diary = DiaryRepository(AppDatabase.instance);
+  static final _foods = FoodSearchRepository(
+    const OffApi(),
+    AppDatabase.instance,
+  );
 
   final _picker = ImagePicker();
 
   File? _photo;
-  List<MealItem>? _items;
   bool _loading = false;
   String? _error;
 
@@ -42,7 +47,6 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
       _photo = File(picked.path);
       _loading = true;
       _error = null;
-      _items = null;
     });
 
     try {
@@ -52,11 +56,38 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
         mimeType: picked.mimeType ?? 'image/jpeg',
       );
       if (!mounted) return;
-      setState(() {
-        _items = items;
-        _loading = false;
-        if (items.isEmpty) _error = 'No food recognised in that photo.';
-      });
+      setState(() => _loading = false);
+      if (items.isEmpty) {
+        setState(() => _error = 'No food recognised in that photo.');
+        return;
+      }
+      final foods = await _foods.allFoods();
+      if (!mounted) return;
+      final drafts = resolveMealItems([
+        for (final item in items)
+          {
+            'food_id': null,
+            'name': item.name,
+            'grams': item.grams,
+            'calories_per_100g': item.caloriesPer100g,
+            'protein_per_100g': item.proteinPer100g,
+            'carbs_per_100g': item.carbsPer100g,
+            'fat_per_100g': item.fatPer100g,
+          },
+      ], foods);
+      for (final draft in drafts) {
+        draft.addToFoods = false;
+      }
+      final logged = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => MealReviewPage(
+            items: drafts,
+            loggedAt: _timestamp(),
+            meal: widget.meal ?? unassignedMeal,
+          ),
+        ),
+      );
+      if (logged == true && mounted) Navigator.of(context).pop(true);
     } on AiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -73,52 +104,10 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
         : widget.date.add(const Duration(hours: 12));
   }
 
-  Future<void> _save() async {
-    final items = _items;
-    if (items == null || items.isEmpty) return;
-
-    for (final item in items) {
-      await _diary.add(
-        FoodEntry(
-          name: item.name,
-          grams: item.grams,
-          loggedAt: _timestamp(),
-          caloriesPer100g: item.caloriesPer100g,
-          proteinPer100g: item.proteinPer100g,
-          carbsPer100g: item.carbsPer100g,
-          fatPer100g: item.fatPer100g,
-          meal: widget.meal,
-        ),
-      );
-    }
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
-  }
-
-  void _removeItem(int index) {
-    setState(() => _items!.removeAt(index));
-  }
-
   @override
   Widget build(BuildContext context) {
-    final items = _items;
-    final total = items == null
-        ? 0.0
-        : items.fold<double>(0, (sum, item) => sum + item.calories);
-
     return Scaffold(
       appBar: AppBar(title: const Text('Estimate from photo')),
-      bottomNavigationBar: items == null || items.isEmpty
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: FilledButton(
-                  onPressed: _save,
-                  child: Text('Log ${total.round()} kcal'),
-                ),
-              ),
-            ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -161,129 +150,8 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          if (items != null && items.isNotEmpty) ...[
-            Text(
-              'Check these before saving',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            for (var i = 0; i < items.length; i++)
-              _ItemCard(
-                item: items[i],
-                onChanged: () => setState(() {}),
-                onRemove: () => _removeItem(i),
-              ),
-          ],
         ],
       ),
-    );
-  }
-}
-
-class _ItemCard extends StatelessWidget {
-  const _ItemCard({
-    required this.item,
-    required this.onChanged,
-    required this.onRemove,
-  });
-
-  final MealItem item;
-  final VoidCallback onChanged;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    initialValue: item.name,
-                    decoration: const InputDecoration(
-                      labelText: 'Food',
-                      isDense: true,
-                    ),
-                    onChanged: (value) {
-                      item.name = value;
-                      onChanged();
-                    },
-                  ),
-                ),
-                IconButton(
-                  onPressed: onRemove,
-                  icon: const Icon(Icons.close),
-                  tooltip: 'Remove',
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _NumberField(
-                    label: 'Grams',
-                    value: item.grams,
-                    onChanged: (value) {
-                      item.grams = value;
-                      onChanged();
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _NumberField(
-                    label: 'kcal / 100 g',
-                    value: item.caloriesPer100g,
-                    onChanged: (value) {
-                      item.caloriesPer100g = value;
-                      onChanged();
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${item.calories.round()} kcal  -  '
-              'P ${(item.proteinPer100g * item.grams / 100).round()} g  '
-              'C ${(item.carbsPer100g * item.grams / 100).round()} g  '
-              'F ${(item.fatPer100g * item.grams / 100).round()} g',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NumberField extends StatelessWidget {
-  const _NumberField({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextFormField(
-      initialValue: value.round().toString(),
-      decoration: InputDecoration(labelText: label, isDense: true),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      onChanged: (text) {
-        final parsed = double.tryParse(text.replaceAll(',', '.'));
-        if (parsed != null && parsed >= 0) onChanged(parsed);
-      },
     );
   }
 }

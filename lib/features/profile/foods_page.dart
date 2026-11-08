@@ -1,3 +1,4 @@
+import 'package:custom_tracker/features/food_ai/food_assistant_page.dart';
 import 'package:custom_tracker/features/food_search/custom_food_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
@@ -54,6 +55,13 @@ class _FoodsPageState extends State<FoodsPage> {
     await _load();
   }
 
+  Future<void> _openAssistant() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const FoodAssistantPage()),
+    );
+    if (changed == true && mounted) await _load();
+  }
+
   Future<void> _delete(Food food) async {
     final count = await _repository.entryCountFor(food.id!);
     if (!mounted) return;
@@ -98,7 +106,16 @@ class _FoodsPageState extends State<FoodsPage> {
               .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My food database')),
+      appBar: AppBar(
+        title: const Text('My food database'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.auto_awesome_outlined),
+            tooltip: 'Ask about my foods',
+            onPressed: _openAssistant,
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(

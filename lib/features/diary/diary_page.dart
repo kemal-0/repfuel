@@ -1,5 +1,6 @@
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/diary/meal_sheet.dart';
+import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -28,6 +29,7 @@ class _DiaryPageState extends State<DiaryPage> {
   int _proteinTarget = 0;
   bool _rating = false;
   bool _loading = true;
+  bool _unlocked = false;
 
   @override
   void initState() {
@@ -68,23 +70,24 @@ class _DiaryPageState extends State<DiaryPage> {
     final yesterday = dayStart(
       DateTime.now().subtract(const Duration(days: 1)),
     );
-    return !dayStart(_date).isBefore(yesterday);
+    return _unlocked || !dayStart(_date).isBefore(yesterday);
   }
 
   void _shiftDay(int days) {
-    setState(() => _date = _date.add(Duration(days: days)));
+    setState(() {
+      _date = _date.add(Duration(days: days));
+      _unlocked = false;
+    });
     _load();
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-    );
+    final picked = await showMonthSheet(context: context, selected: _date);
     if (picked == null) return;
-    setState(() => _date = dayStart(picked));
+    setState(() {
+      _date = dayStart(picked);
+      _unlocked = false;
+    });
     await _load();
   }
 
@@ -347,10 +350,15 @@ class _DiaryPageState extends State<DiaryPage> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Locked - days older than yesterday cannot be edited',
+                          'This day is locked',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.outline,
                           ),
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => setState(() => _unlocked = true),
+                          child: const Text('Edit this day'),
                         ),
                       ],
                     ),
