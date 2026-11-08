@@ -1,0 +1,324 @@
+import 'package:custom_tracker/features/profile/foods_page.dart';
+import 'package:custom_tracker/shared/data/backup_service.dart';
+import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  static final _settings = SettingsStore.instance;
+  static final _backup = BackupService.instance;
+
+  final _targetController = TextEditingController();
+  final _proteinController = TextEditingController();
+  final _goalController = TextEditingController();
+  final _keyController = TextEditingController();
+
+  bool _loading = true;
+  bool _keyVisible = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _targetController.dispose();
+    _proteinController.dispose();
+    _goalController.dispose();
+    _keyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final target = await _settings.calorieTarget();
+    final protein = await _settings.proteinTarget();
+    final goal = await _settings.goalWeight();
+    final key = await _settings.apiKey();
+    if (!mounted) return;
+    setState(() {
+      _targetController.text = target.toString();
+      _proteinController.text = protein > 0 ? protein.toString() : '';
+      _goalController.text = goal?.toStringAsFixed(1) ?? '';
+      _keyController.text = key ?? '';
+      _loading = false;
+    });
+  }
+
+  Future<void> _save() async {
+    final target = int.tryParse(_targetController.text.trim());
+    if (target != null && target > 0) {
+      await _settings.setCalorieTarget(target);
+    }
+
+    await _settings.setProteinTarget(
+      int.tryParse(_proteinController.text.trim()) ?? 0,
+    );
+
+    final goalText = _goalController.text.trim().replaceAll(',', '.');
+    await _settings.setGoalWeight(
+      goalText.isEmpty ? null : double.tryParse(goalText),
+    );
+
+    await _settings.setApiKey(_keyController.text.trim());
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Saved')));
+  }
+
+  Future<String?> _askPassphrase(String title, String helper) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(helper, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _export() async {
+    final passphrase = await _askPassphrase(
+      'Encrypt backup?',
+      'Leave empty for a plain readable JSON file. Set a password and the '
+          'backup is encrypted - there is no way to recover it if you forget '
+          'the password.',
+    );
+    if (passphrase == null || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final file = await _backup.export(passphrase: passphrase);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], text: 'Calory Tracker backup'),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast('Export failed: $e');
+    }
+  }
+
+  Future<void> _import() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore backup?'),
+        content: const Text(
+          'This replaces everything currently in the app - all foods, all '
+          'diary entries and all weigh-ins. Export first if you are not sure.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Choose file'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final picked = await FilePicker.pickFile();
+    if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+
+    var passphrase = '';
+    if (_backup.isEncrypted(bytes)) {
+      final entered = await _askPassphrase(
+        'Encrypted backup',
+        'Enter the password you used when exporting.',
+      );
+      if (entered == null || !mounted) return;
+      passphrase = entered;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final summary = await _backup.import(bytes, passphrase: passphrase);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _load();
+      if (!mounted) return;
+      _toast('Restored $summary');
+    } on BackupException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast(e.message);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast('Restore failed: $e');
+    }
+  }
+
+  void _toast(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Profile'),
+        centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('Goals', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _targetController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Daily calorie target',
+                    suffixText: 'kcal',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _proteinController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Daily protein target (optional)',
+                    suffixText: 'g',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _goalController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Goal weight (optional)',
+                    suffixText: 'kg',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _save, child: const Text('Save')),
+                const SizedBox(height: 32),
+                Text('Food database', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.inventory_2_outlined),
+                  title: const Text('My foods'),
+                  subtitle: const Text('Edit or delete saved foods'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const FoodsPage()),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text('Photo estimates', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text(
+                  'Stored encrypted on this device only. '
+                  'Get a key at platform.deepseek.com.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _keyController,
+                  obscureText: !_keyVisible,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: 'DeepSeek API key',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _keyVisible = !_keyVisible),
+                      icon: Icon(
+                        _keyVisible ? Icons.visibility_off : Icons.visibility,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Text('Backup', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text(
+                  'Export writes to a file.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _export,
+                        icon: const Icon(Icons.upload_file),
+                        label: const Text('Export'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _import,
+                        icon: const Icon(Icons.download),
+                        label: const Text('Restore'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 16),
+                    child: LinearProgressIndicator(),
+                  ),
+                const SizedBox(height: 32),
+              ],
+            ),
+    );
+  }
+}

@@ -1,0 +1,157 @@
+import 'package:custom_tracker/features/food_search/custom_food_page.dart';
+import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
+import 'package:custom_tracker/features/food_search/data/off_api.dart';
+import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/models/food.dart';
+import 'package:custom_tracker/shared/nutrition_limits.dart';
+import 'package:flutter/material.dart';
+
+class FoodsPage extends StatefulWidget {
+  const FoodsPage({super.key});
+
+  @override
+  State<FoodsPage> createState() => _FoodsPageState();
+}
+
+class _FoodsPageState extends State<FoodsPage> {
+  static final _repository = FoodSearchRepository(
+    const OffApi(),
+    AppDatabase.instance,
+  );
+
+  final _filter = TextEditingController();
+
+  List<Food> _foods = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final foods = await _repository.allFoods();
+    if (!mounted) return;
+    setState(() {
+      _foods = foods;
+      _loading = false;
+    });
+  }
+
+  Future<void> _edit(Food food) async {
+    final updated = await Navigator.of(context).push<Food>(
+      MaterialPageRoute(builder: (_) => CustomFoodPage(food: food)),
+    );
+    if (updated == null || !mounted) return;
+    await _load();
+  }
+
+  Future<void> _delete(Food food) async {
+    final count = await _repository.entryCountFor(food.id!);
+    if (!mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${food.name}?'),
+        content: Text(
+          count == 0
+              ? 'This food is not used in any entry.'
+              : 'This food is used in $count '
+                    '${count == 1 ? 'entry' : 'entries'}. '
+                    'Deleting it removes those entries from your diary too.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await _repository.deleteFood(food.id!);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final needle = _filter.text.trim().toLowerCase();
+    final visible = needle.isEmpty
+        ? _foods
+        : _foods
+              .where((food) => food.name.toLowerCase().contains(needle))
+              .toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('My food database')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    controller: _filter,
+                    keyboardType: TextInputType.text,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Filter',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: visible.isEmpty
+                      ? const Center(child: Text('No foods yet'))
+                      : ListView.builder(
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) {
+                            final food = visible[index];
+                            final bad = isImplausibleEnergy(
+                              food.caloriesPer100g,
+                            );
+                            return ListTile(
+                              leading: Icon(
+                                food.isCustom
+                                    ? Icons.edit_note
+                                    : Icons.qr_code_2,
+                                color: bad ? theme.colorScheme.error : null,
+                              ),
+                              title: Text(food.name),
+                              subtitle: Text(
+                                '${food.brand ?? 'No brand'} · '
+                                '${food.caloriesPer100g.round()} kcal / 100 g'
+                                '${bad ? '  ·  looks wrong' : ''}',
+                                style: bad
+                                    ? TextStyle(color: theme.colorScheme.error)
+                                    : null,
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => _delete(food),
+                              ),
+                              onTap: () => _edit(food),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+}
