@@ -66,9 +66,13 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
         .toList();
     final exact = matches.any((item) => nameKey(widget.label(item)) == needle);
     final canCreate = widget.allowCreate && typed.isNotEmpty && !exact;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final theme = Theme.of(context);
+    void create() =>
+        Navigator.of(context).pop(SearchPick<T>.created(typed));
 
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.8,
+      height: MediaQuery.sizeOf(context).height * (keyboardOpen ? 0.95 : 0.8),
       child: Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -89,28 +93,52 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
                 controller: _query,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
+                textInputAction: canCreate
+                    ? TextInputAction.done
+                    : TextInputAction.search,
+                onSubmitted: (_) {
+                  if (canCreate) create();
+                },
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: 'Search',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  hintText: widget.allowCreate
+                      ? 'Search or type a new name'
+                      : 'Search',
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
+            if (canCreate)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: FilledButton.tonalIcon(
+                  onPressed: create,
+                  icon: const Icon(Icons.add),
+                  label: Text('Create "$typed"'),
+                ),
+              ),
             const SizedBox(height: 8),
+            if (matches.isEmpty && !canCreate)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  widget.allowCreate
+                      ? 'Nothing saved yet. Type a name above to add one.'
+                      : typed.isEmpty
+                      ? 'Nothing here yet'
+                      : 'No matches',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             Expanded(
               child: ListView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
-                  if (canCreate)
-                    ListTile(
-                      leading: const Icon(Icons.add),
-                      title: Text('Create "$typed"'),
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pop(SearchPick<T>.created(typed)),
-                    ),
                   for (final item in matches)
                     ListTile(
                       title: Text(widget.label(item)),

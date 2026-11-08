@@ -46,6 +46,18 @@ class RestNotifications {
     return await android.requestNotificationsPermission() ?? false;
   }
 
+  Future<void> allowFullScreen() async {
+    try {
+      if (!await _init() || !await _permitted()) return;
+      final android = _android;
+      if (android == null) return;
+      if (!(await android.canScheduleExactNotifications() ?? false)) {
+        await android.requestExactAlarmsPermission();
+      }
+      await android.requestFullScreenIntentPermission();
+    } catch (_) {}
+  }
+
   Future<bool> schedule(DateTime at, {required bool fullScreen}) async {
     try {
       if (!await _init() || !await _permitted()) return false;

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:custom_tracker/app/active_tab.dart';
 import 'package:custom_tracker/features/diary/diary_page.dart';
 import 'package:custom_tracker/features/profile/profile_page.dart';
 import 'package:custom_tracker/features/statistics/statistics_page.dart';
 import 'package:custom_tracker/features/training/training_page.dart';
+import 'package:custom_tracker/features/training/workout_page.dart';
 import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -21,6 +25,41 @@ class _AppShellState extends State<AppShell> {
   ];
 
   int _selectedIndex = 0;
+  StreamSubscription<Uri?>? _widgetClicks;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenToWidgets();
+  }
+
+  @override
+  void dispose() {
+    _widgetClicks?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _listenToWidgets() async {
+    try {
+      _widgetClicks = HomeWidget.widgetClicked.listen(
+        _openFromWidget,
+        onError: (Object _) {},
+      );
+      _openFromWidget(await HomeWidget.initiallyLaunchedFromHomeWidget());
+    } catch (_) {}
+  }
+
+  void _openFromWidget(Uri? uri) {
+    final tab = switch (uri?.host) {
+      'diary' => diaryTab,
+      'training' => trainingTab,
+      _ => null,
+    };
+    if (tab == null || !mounted || WorkoutPage.active) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _selectedIndex = tab);
+    activeTab.value = tab;
+  }
 
   @override
   Widget build(BuildContext context) {

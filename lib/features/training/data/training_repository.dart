@@ -116,6 +116,17 @@ class SlotDraft {
       '${rest?.min}|${rest?.max}';
 }
 
+bool isReservedDayName(String name) =>
+    const {'rest', 'rest day'}.contains(name.trim().toLowerCase());
+
+List<Exercise> remainingExercises(ProgramDay day, Set<int> logged) {
+  final seen = <int>{};
+  return [
+    for (final exercise in day.exercises)
+      if (!logged.contains(exercise.defId) && seen.add(exercise.defId)) exercise,
+  ];
+}
+
 class ProgramDay {
   const ProgramDay({
     required this.id,
@@ -129,8 +140,13 @@ class ProgramDay {
   final String name;
   final List<Exercise> exercises;
 
-  bool get isRest => name.trim().isEmpty;
+  bool get isRest => exercises.isEmpty;
   String get label => weekdayNames[weekday - 1];
+  String get displayName => isRest
+      ? 'Rest'
+      : name.trim().isEmpty
+      ? label
+      : name.trim();
 }
 
 class TrainingRepository {
@@ -253,7 +269,13 @@ class TrainingRepository {
     await db.transaction((txn) async {
       await txn.update(
         'program_days',
-        {'name': name.trim()},
+        {
+          'name':
+              slots.every((slot) => slot.dayId != dayId) ||
+                  isReservedDayName(name)
+              ? ''
+              : name.trim(),
+        },
         where: 'id = ?',
         whereArgs: [dayId],
       );
@@ -438,23 +460,55 @@ class TrainingRepository {
     ];
   }
 
-  Future<Map<ExerciseKind, double>> volumeSince(DateTime? from) async {
+  Future<Set<int>> loggedOn(DateTime day) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'set_logs',
+      columns: ['DISTINCT def_id'],
+      where: 'day = ?',
+      whereArgs: [dayKey(day)],
+    );
+    return {for (final row in rows) row['def_id'] as int};
+  }
+
+  static const _setVolume = '''
+    SUM(CASE WHEN d.kind = 'weighted' THEN s.kg * s.amount
+             ELSE s.amount END)
+  ''';
+
+  Map<ExerciseKind, double> _volumes(List<Map<String, Object?>> rows) => {
+    for (final row in rows)
+      if (((row['total'] as num?) ?? 0) > 0)
+        ExerciseKind.fromName(row['kind'] as String?):
+            (row['total'] as num).toDouble(),
+  };
+
+  Future<Map<ExerciseKind, double>> volumeOn(DateTime day) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT d.kind AS kind, $_setVolume AS total
+      FROM set_logs s
+      JOIN exercise_defs d ON d.id = s.def_id
+      WHERE s.amount IS NOT NULL AND s.day = ?
+      GROUP BY d.kind
+    ''',
+      [dayKey(day)],
+    );
+    return _volumes(rows);
+  }
+
+  Future<Map<ExerciseKind, double>> averageDailyVolume() async {
     final db = await _source.database;
     final rows = await db.rawQuery('''
       SELECT d.kind AS kind,
-             SUM(CASE WHEN d.kind = 'weighted' THEN s.kg * s.amount
-                      ELSE s.amount END) AS total
+             $_setVolume * 1.0 / COUNT(DISTINCT s.day) AS total
       FROM set_logs s
       JOIN exercise_defs d ON d.id = s.def_id
-      WHERE s.amount IS NOT NULL ${from == null ? '' : 'AND s.day >= ?'}
+      WHERE s.amount IS NOT NULL
       GROUP BY d.kind
-    ''', from == null ? const [] : [dayKey(from)]);
-    return {
-      for (final row in rows)
-        if (((row['total'] as num?) ?? 0) > 0)
-          ExerciseKind.fromName(row['kind'] as String?):
-              (row['total'] as num).toDouble(),
-    };
+    ''');
+    return _volumes(rows);
   }
 
   Future<int> exerciseCount() async {

@@ -113,6 +113,8 @@ void main() {
   }
 
   Future<void> saveDraft(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField).first, 'Push');
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await settle(tester);
   }

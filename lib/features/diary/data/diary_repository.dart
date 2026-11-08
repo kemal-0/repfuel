@@ -31,6 +31,8 @@ class DiaryItem {
     this.micros,
     this.enteredAmount,
     this.enteredUnit,
+    this.imagePath,
+    this.imageUrl,
   });
 
   final int entryId;
@@ -48,6 +50,8 @@ class DiaryItem {
   final Map<String, double>? micros;
   final double? enteredAmount;
   final AmountUnit? enteredUnit;
+  final String? imagePath;
+  final String? imageUrl;
 
   String get amountLabel {
     final base = '${grams.round()} ${basis.label}';
@@ -213,10 +217,12 @@ class DiaryRepository {
     final db = await _source.database;
     final rows = await db.rawQuery(
       '''
-      SELECT *, grams * calories_per_100g / 100.0 AS calories
-      FROM entries
-      WHERE day = ?
-      ORDER BY logged_at ASC, id ASC
+      SELECT e.*, e.grams * e.calories_per_100g / 100.0 AS calories,
+             f.image_path AS food_image_path, f.image_url AS food_image_url
+      FROM entries e
+      LEFT JOIN foods f ON f.id = e.food_id
+      WHERE e.day = ?
+      ORDER BY e.logged_at ASC, e.id ASC
     ''',
       [dayKey(day)],
     );
@@ -245,6 +251,8 @@ class DiaryRepository {
             micros: decodeMicros(row['micros']),
             enteredAmount: (row['entered_amount'] as num?)?.toDouble(),
             enteredUnit: AmountUnit.parse(row['entered_unit']),
+            imagePath: row['food_image_path'] as String?,
+            imageUrl: row['food_image_url'] as String?,
           ),
         )
         .toList();

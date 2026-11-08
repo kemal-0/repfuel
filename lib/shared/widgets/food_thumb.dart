@@ -3,17 +3,29 @@ import 'package:custom_tracker/shared/models/food.dart';
 import 'package:flutter/material.dart';
 
 class FoodThumb extends StatelessWidget {
-  const FoodThumb({super.key, required this.food, this.fallback});
+  FoodThumb({super.key, required Food food, this.fallback})
+    : imagePath = food.imagePath,
+      imageUrl = food.imageUrl,
+      isCustom = food.isCustom;
 
-  final Food food;
+  const FoodThumb.image({
+    super.key,
+    required this.imagePath,
+    required this.imageUrl,
+    required this.fallback,
+  }) : isCustom = false;
+
+  final String? imagePath;
+  final String? imageUrl;
+  final bool isCustom;
   final Widget? fallback;
 
   @override
   Widget build(BuildContext context) {
     final placeholder =
         fallback ??
-        Icon(food.isCustom ? Icons.edit_note : Icons.fastfood, size: 28);
-    final file = FoodImages.file(food.imagePath);
+        Icon(isCustom ? Icons.edit_note : Icons.fastfood, size: 28);
+    final file = FoodImages.file(imagePath);
     final Widget? image = file != null
         ? Image.file(
             file,
@@ -22,9 +34,9 @@ class FoodThumb extends StatelessWidget {
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => placeholder,
           )
-        : food.imageUrl != null
+        : imageUrl != null
         ? Image.network(
-            food.imageUrl!,
+            imageUrl!,
             width: 40,
             height: 40,
             fit: BoxFit.cover,

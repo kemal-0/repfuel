@@ -4,6 +4,7 @@ import 'package:custom_tracker/features/food_search/data/food_search_repository.
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/widgets/ai_status.dart';
 import 'package:flutter/material.dart';
 
 class DescribeMealPage extends StatefulWidget {
@@ -80,7 +81,12 @@ class _DescribeMealPageState extends State<DescribeMealPage> {
       appBar: AppBar(title: const Text('Describe your meal')),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: FilledButton(
             onPressed: _loading ? null : _estimate,
             child: const Text('Estimate'),
@@ -111,7 +117,7 @@ class _DescribeMealPageState extends State<DescribeMealPage> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AiStatus()),
             ),
           if (_error != null)
             Padding(

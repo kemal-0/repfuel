@@ -5,6 +5,21 @@ import 'package:custom_tracker/app/theme_controller.dart';
 import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter/material.dart';
 
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
+}
+
 class App extends StatefulWidget {
   const App({super.key});
 
@@ -42,6 +57,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       builder: (context, _) => MaterialApp(
         title: 'Calory Tracker',
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const _AppScrollBehavior(),
         theme: _themes.palette.theme(Brightness.light),
         darkTheme: _themes.palette.theme(Brightness.dark),
         themeMode: _themes.themeMode,

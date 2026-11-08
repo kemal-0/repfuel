@@ -4,6 +4,7 @@ import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/diary/meal_sheet.dart';
+import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
@@ -530,7 +531,15 @@ class _MealSection extends StatelessWidget {
         for (final item in meal.items)
           ListTile(
             dense: true,
-            contentPadding: const EdgeInsets.only(left: 32, right: 16),
+            contentPadding: const EdgeInsets.only(left: 16, right: 16),
+            leading: FoodThumb.image(
+              imagePath: item.imagePath,
+              imageUrl: item.imageUrl,
+              fallback: Icon(
+                item.isText ? Icons.bolt : Icons.fastfood,
+                size: 24,
+              ),
+            ),
             title: Text(item.name),
             subtitle: Text(item.detail),
             trailing: Text('${item.calories.round()} kcal'),

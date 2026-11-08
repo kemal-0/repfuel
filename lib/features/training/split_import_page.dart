@@ -5,6 +5,7 @@ import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/name_key.dart';
+import 'package:custom_tracker/shared/widgets/ai_status.dart';
 import 'package:flutter/material.dart';
 
 const _helpText =
@@ -492,7 +493,12 @@ class _SplitImportPageState extends State<SplitImportPage> {
             ? null
             : SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    16 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
                   child: FilledButton(
                     onPressed: locked ? null : _save,
                     child: _saving
@@ -548,8 +554,8 @@ class _SplitImportPageState extends State<SplitImportPage> {
             ),
             if (_busy)
               const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: LinearProgressIndicator(),
+                padding: EdgeInsets.only(top: 16),
+                child: Center(child: AiStatus()),
               ),
             if (_error != null)
               Padding(

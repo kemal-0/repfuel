@@ -24,6 +24,7 @@ class _DayEditPageState extends State<DayEditPage> {
   String _baseline = '';
   bool _loading = true;
   bool _saving = false;
+  String? _nameError;
 
   @override
   void initState() {
@@ -55,7 +56,7 @@ class _DayEditPageState extends State<DayEditPage> {
     setState(() {
       _allDays = days;
       _catalog = catalog;
-      _nameController.text = day.name;
+      _nameController.text = day.isRest ? '' : day.name;
       _slots = day.exercises.map(SlotDraft.of).toList();
       _moved = [];
       _baseline = _signature;
@@ -64,6 +65,15 @@ class _DayEditPageState extends State<DayEditPage> {
   }
 
   Future<bool> _save() async {
+    final name = _nameController.text.trim();
+    if (_slots.isNotEmpty && (name.isEmpty || isReservedDayName(name))) {
+      setState(
+        () => _nameError = name.isEmpty
+            ? 'Name this workout day'
+            : 'Rest is reserved for days with no exercises',
+      );
+      return false;
+    }
     setState(() => _saving = true);
     await _repository.saveDay(
       dayId: widget.day.id,
@@ -153,7 +163,7 @@ class _DayEditPageState extends State<DayEditPage> {
               if (day.id != widget.day.id)
                 ListTile(
                   title: Text(day.label),
-                  subtitle: Text(day.isRest ? 'Rest' : day.name),
+                  subtitle: Text(day.displayName),
                   onTap: () => Navigator.of(context).pop(day.id),
                 ),
           ],
@@ -219,18 +229,22 @@ class _DayEditPageState extends State<DayEditPage> {
                     child: TextField(
                       controller: _nameController,
                       keyboardType: TextInputType.text,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
+                      onChanged: (_) => setState(() => _nameError = null),
+                      decoration: InputDecoration(
                         labelText: 'Day name',
-                        helperText: 'Leave empty to make it a rest day',
-                        border: OutlineInputBorder(),
+                        helperText: 'A day with no exercises is a rest day',
+                        errorText: _nameError,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ),
                   Expanded(
                     child: _slots.isEmpty
                         ? const Center(child: Text('No exercises yet'))
-                        : ReorderableListView.builder(
+                        : DragBoundary(
+                            child: ReorderableListView.builder(
+                            dragBoundaryProvider: (context) =>
+                                DragBoundary.forRectOf(context),
                             padding: const EdgeInsets.only(bottom: 96),
                             itemCount: _slots.length,
                             onReorderItem: _onReorder,
@@ -270,6 +284,7 @@ class _DayEditPageState extends State<DayEditPage> {
                                 onTap: () => _editSlot(existing: slot),
                               );
                             },
+                          ),
                           ),
                   ),
                 ],

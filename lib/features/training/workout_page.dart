@@ -6,33 +6,19 @@ import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/material.dart';
 
+enum _Phase { lifting, resting, finished }
+
 enum _Leave { save, discard }
 
-class _SetRow {
-  _SetRow(double? kg, double? amount)
-    : kg = TextEditingController(text: kg == null ? '' : trimNumber(kg)),
-      amount = TextEditingController(
-        text: amount == null ? '' : trimNumber(amount),
-      );
-
-  final TextEditingController kg;
-  final TextEditingController amount;
-  bool done = false;
-
-  void dispose() {
-    kg.dispose();
-    amount.dispose();
-  }
-}
-
 class _Entry {
-  _Entry(this.exercise, this.last, this.rows);
+  _Entry(this.exercise, this.last);
 
   final Exercise exercise;
   final SessionLog? last;
-  final List<_SetRow> rows;
+  final done = <SetLog>[];
+  bool saved = false;
 
-  bool get started => rows.any((row) => row.done);
+  int get count => exercise.sets < 1 ? 1 : exercise.sets;
 }
 
 double? _parse(String text) {
@@ -40,25 +26,22 @@ double? _parse(String text) {
   return value == null || value <= 0 ? null : value;
 }
 
-List<SetLog> doneSets(
-  ExerciseKind kind,
-  Iterable<(String, String, bool)> rows,
-) {
-  final sets = <SetLog>[];
-  for (final (kgText, amountText, done) in rows) {
-    if (!done) continue;
-    final kg = kind.usesWeight ? _parse(kgText) : null;
-    final amount = _parse(amountText);
-    if (kind.usesWeight ? kg == null : amount == null) continue;
-    sets.add(SetLog(kg: kg == null ? null : Units.toKg(kg), amount: amount));
-  }
-  return sets;
+SetLog? parseSet(ExerciseKind kind, String weight, String amount) {
+  final reps = _parse(amount);
+  if (reps == null) return null;
+  if (!kind.usesWeight) return SetLog(kg: null, amount: reps);
+  final shown = _parse(weight);
+  if (shown == null) return null;
+  return SetLog(kg: Units.toKg(shown), amount: reps);
 }
 
 class WorkoutPage extends StatefulWidget {
-  const WorkoutPage({super.key, required this.day});
+  const WorkoutPage({super.key, required this.day, required this.exercises});
+
+  static bool active = false;
 
   final ProgramDay day;
+  final List<Exercise> exercises;
 
   @override
   State<WorkoutPage> createState() => _WorkoutPageState();
@@ -67,35 +50,63 @@ class WorkoutPage extends StatefulWidget {
 class _WorkoutPageState extends State<WorkoutPage> {
   static final _repository = TrainingRepository(AppDatabase.instance);
 
+  final _weight = TextEditingController();
+  final _amount = TextEditingController();
+
   late final RestTimer _timer;
   List<_Entry> _entries = const [];
+  _Phase _phase = _Phase.lifting;
+  int _index = 0;
   bool _loading = true;
-  bool _saving = false;
+  bool _busy = false;
   bool _fullScreen = false;
+  String? _error;
 
-  bool get _started => _entries.any((entry) => entry.started);
+  _Entry get _current => _entries[_index];
+
+  bool get _unsaved =>
+      _phase != _Phase.finished &&
+      _entries.isNotEmpty &&
+      _current.done.isNotEmpty &&
+      !_current.saved;
+
+  double get _progress {
+    var total = 0;
+    var done = 0;
+    for (var i = 0; i < _entries.length; i++) {
+      total += _entries[i].count;
+      done += i < _index ? _entries[i].count : _entries[i].done.length;
+    }
+    return total == 0 ? 0 : done / total;
+  }
 
   @override
   void initState() {
     super.initState();
+    WorkoutPage.active = true;
     _timer = RestTimer(
       onSchedule: (end) =>
           RestNotifications.instance.schedule(end, fullScreen: _fullScreen),
       onCancel: RestNotifications.instance.cancel,
-    );
+    )..addListener(_onTimer);
     _load();
   }
 
   @override
   void dispose() {
+    WorkoutPage.active = false;
+    _timer.removeListener(_onTimer);
     _timer.skip();
     _timer.dispose();
-    for (final entry in _entries) {
-      for (final row in entry.rows) {
-        row.dispose();
-      }
-    }
+    _weight.dispose();
+    _amount.dispose();
     super.dispose();
+  }
+
+  void _onTimer() {
+    if (_phase == _Phase.resting && !_timer.running) {
+      setState(() => _phase = _Phase.lifting);
+    }
   }
 
   Future<void> _load() async {
@@ -104,69 +115,99 @@ class _WorkoutPageState extends State<WorkoutPage> {
     _fullScreen = await settings.fullScreenRestAlert();
 
     final entries = <_Entry>[];
-    for (final exercise in widget.day.exercises) {
+    for (final exercise in widget.exercises) {
       final sessions = await _repository.sessions(exercise.defId);
-      final last = sessions.isEmpty ? null : sessions.last;
-      final previous = last?.sets ?? const <SetLog>[];
-      final count = exercise.sets < 1 ? 1 : exercise.sets;
-      entries.add(
-        _Entry(exercise, last, [
-          for (var i = 0; i < count; i++) _prefill(previous, i),
-        ]),
-      );
+      entries.add(_Entry(exercise, sessions.isEmpty ? null : sessions.last));
     }
     if (!mounted) return;
     setState(() {
       _entries = entries;
       _loading = false;
+      if (entries.isEmpty) {
+        _phase = _Phase.finished;
+      } else {
+        _prefill();
+      }
     });
   }
 
-  _SetRow _prefill(List<SetLog> previous, int index) {
-    if (previous.isEmpty) return _SetRow(null, null);
-    final set = previous[index < previous.length ? index : previous.length - 1];
-    return _SetRow(set.kg == null ? null : Units.fromKg(set.kg!), set.amount);
+  void _prefill() {
+    final entry = _current;
+    final previous = entry.done.lastOrNull ?? _lastSessionSet(entry);
+    final kg = previous?.kg;
+    _weight.text = kg == null ? '' : trimNumber(Units.fromKg(kg));
+    _amount.text = previous?.amount == null ? '' : trimNumber(previous!.amount!);
+    _error = null;
   }
 
-  void _toggle(_Entry entry, _SetRow row) {
-    setState(() => row.done = !row.done);
-    if (row.done) _timer.start(restSeconds(entry.exercise.rest));
+  SetLog? _lastSessionSet(_Entry entry) {
+    final sets = entry.last?.sets ?? const <SetLog>[];
+    if (sets.isEmpty) return null;
+    final index = entry.done.length;
+    return sets[index < sets.length ? index : sets.length - 1];
   }
 
-  Future<bool> _save() async {
-    if (_saving) return false;
-    for (final entry in _entries) {
-      if (!entry.exercise.kind.usesWeight) continue;
-      for (final row in entry.rows.where((row) => row.done)) {
-        final kg = _parse(row.kg.text);
-        if (kg != null && Units.toKg(kg) > 1000) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${entry.exercise.name}: weight looks too high.'),
-            ),
-          );
-          return false;
-        }
+  Future<void> _saveCurrent() async {
+    final entry = _current;
+    if (entry.done.isEmpty || entry.saved) return;
+    await _repository.logSession(entry.exercise.defId, entry.done);
+    entry.saved = true;
+  }
+
+  void _moveOn({required bool rest, required _Entry from}) {
+    if (from.saved) {
+      if (_index == _entries.length - 1) {
+        _phase = _Phase.finished;
+        return;
       }
+      _index++;
     }
-    setState(() => _saving = true);
-    for (final entry in _entries) {
-      final sets = doneSets(entry.exercise.kind, [
-        for (final row in entry.rows) (row.kg.text, row.amount.text, row.done),
-      ]);
-      if (sets.isEmpty) continue;
-      await _repository.logSession(entry.exercise.defId, sets);
+    _prefill();
+    if (rest) {
+      _phase = _Phase.resting;
+      _timer.start(restSeconds(from.exercise.rest));
+    } else {
+      _phase = _Phase.lifting;
     }
-    return true;
   }
 
-  Future<void> _finish() async {
-    if (!_started) {
-      Navigator.of(context).pop();
+  Future<void> _completeSet() async {
+    if (_busy) return;
+    final entry = _current;
+    final kind = entry.exercise.kind;
+    final set = parseSet(kind, _weight.text, _amount.text);
+    if (set == null) {
+      setState(
+        () => _error = kind.usesWeight
+            ? 'Enter the weight and ${kind.amountLabel.toLowerCase()}.'
+            : 'Enter the ${kind.amountLabel.toLowerCase()}.',
+      );
       return;
     }
-    if (!await _save() || !mounted) return;
-    Navigator.of(context).pop(true);
+    if ((set.kg ?? 0) > 1000) {
+      setState(() => _error = 'That weight looks too high.');
+      return;
+    }
+
+    _busy = true;
+    entry.done.add(set);
+    if (entry.done.length >= entry.count) await _saveCurrent();
+    _busy = false;
+    if (!mounted) return;
+    setState(() => _moveOn(rest: true, from: entry));
+  }
+
+  Future<void> _skipExercise() async {
+    if (_busy) return;
+    _busy = true;
+    final entry = _current;
+    await _saveCurrent();
+    _busy = false;
+    if (!mounted) return;
+    setState(() {
+      entry.saved = true;
+      _moveOn(rest: false, from: entry);
+    });
   }
 
   Future<void> _confirmLeave() async {
@@ -174,7 +215,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Leave workout?'),
-        content: const Text('You have completed sets that are not saved.'),
+        content: Text(
+          'Your sets of ${_current.exercise.name} are not saved yet. '
+          'Finished exercises are already saved.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -192,140 +236,199 @@ class _WorkoutPageState extends State<WorkoutPage> {
       ),
     );
     if (choice == null || !mounted) return;
-    if (choice == _Leave.save) {
-      if (!await _save() || !mounted) return;
-      Navigator.of(context).pop(true);
-    } else {
-      Navigator.of(context).pop();
-    }
+    if (choice == _Leave.save) await _saveCurrent();
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  String get _nextLabel {
+    final entry = _current;
+    return '${entry.exercise.name}  ·  '
+        'set ${entry.done.length + 1} of ${entry.count}';
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_started || _saving,
+      canPop: !_unsaved,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _confirmLeave();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            widget.day.name.trim().isEmpty ? 'Workout' : widget.day.name,
-          ),
-          actions: [
-            TextButton(
-              onPressed: _loading ? null : _finish,
-              child: const Text('Finish'),
-            ),
-          ],
+          title: Text(widget.day.displayName),
+          bottom: _loading
+              ? null
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(4),
+                  child: LinearProgressIndicator(
+                    value: _phase == _Phase.finished ? 1 : _progress,
+                  ),
+                ),
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  for (final entry in _entries) _buildExercise(entry),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: _finish,
-                    child: const Text('Finish workout'),
-                  ),
-                ],
-              ),
-        bottomNavigationBar: RestTimerBar(timer: _timer),
+            : switch (_phase) {
+                _Phase.lifting => _buildLifting(),
+                _Phase.resting => RestView(timer: _timer, next: _nextLabel),
+                _Phase.finished => _buildFinished(),
+              },
       ),
     );
   }
 
-  Widget _buildExercise(_Entry entry) {
+  Widget _buildLifting() {
     final theme = Theme.of(context);
+    final entry = _current;
     final exercise = entry.exercise;
     final kind = exercise.kind;
     final last = entry.last;
-    final addWeight = shouldAddWeight(kind, exercise.target, last);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(exercise.name, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 2),
-          Text(
-            [
-              'Target ${exercise.scheme}',
-              if (exercise.rest != null) 'Rest ${exercise.rest!.clockLabel}',
-            ].join('  ·  '),
-            style: theme.textTheme.bodySmall,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+      children: [
+        Text(
+          'Exercise ${_index + 1} of ${_entries.length}',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 4),
+        Text(exercise.name, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          'Target ${exercise.scheme}',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          if (last != null)
-            Text(
-              'Last ${last.summary(kind)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+        ),
+        if (last != null)
+          Text(
+            'Last ${last.summary(kind)}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-          if (addWeight)
-            Text(
+          ),
+        if (shouldAddWeight(kind, exercise.target, last))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
               'Every set hit the top of the range. Try adding weight.',
-              style: theme.textTheme.bodySmall?.copyWith(
+              style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.primary,
               ),
             ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < entry.rows.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  SizedBox(width: 28, child: Text('${i + 1}')),
-                  if (kind.usesWeight) ...[
-                    Expanded(
-                      child: _field(
-                        entry.rows[i].kg,
-                        'Weight',
-                        suffix: Units.weight.label,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: _field(entry.rows[i].amount, kind.amountLabel),
-                  ),
-                  IconButton(
-                    tooltip: entry.rows[i].done ? 'Undo set' : 'Done',
-                    icon: Icon(
-                      entry.rows[i].done
-                          ? Icons.check_circle
-                          : Icons.check_circle_outline,
-                      color: entry.rows[i].done
-                          ? theme.colorScheme.primary
-                          : null,
-                    ),
-                    onPressed: () => _toggle(entry, entry.rows[i]),
-                  ),
-                ],
-              ),
-            ),
+          ),
+        const SizedBox(height: 32),
+        Text(
+          'Set ${entry.done.length + 1} of ${entry.count}',
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 16),
+        if (kind.usesWeight) ...[
+          _Stepper(
+            controller: _weight,
+            label: 'Weight',
+            suffix: Units.weight.label,
+            step: Units.weight.label == 'lb' ? 5 : 2.5,
+          ),
+          const SizedBox(height: 16),
         ],
-      ),
+        _Stepper(
+          controller: _amount,
+          label: kind.amountLabel,
+          step: kind == ExerciseKind.isometric ? 5 : 1,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _error!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        const SizedBox(height: 24),
+        FilledButton(onPressed: _completeSet, child: const Text('Done set')),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _skipExercise,
+          child: const Text('Skip exercise'),
+        ),
+      ],
     );
   }
 
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    String? suffix,
-  }) {
-    return TextField(
-      controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: label,
-        suffixText: suffix,
-        isDense: true,
-        border: const OutlineInputBorder(),
-      ),
+  Widget _buildFinished() {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('Workout complete', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        for (final entry in _entries)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(entry.exercise.name),
+            trailing: Text(
+              entry.done.isEmpty ? 'Skipped' : '${entry.done.length} sets',
+            ),
+          ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.controller,
+    required this.label,
+    required this.step,
+    this.suffix,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final double step;
+  final String? suffix;
+
+  void _shift(double delta) {
+    final current = _parse(controller.text) ?? 0;
+    final next = current + delta;
+    controller.text = next <= 0 ? '' : trimNumber(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton.outlined(
+          onPressed: () => _shift(-step),
+          icon: const Icon(Icons.remove),
+          tooltip: 'Less',
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            textAlign: TextAlign.center,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: label,
+              suffixText: suffix,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        IconButton.outlined(
+          onPressed: () => _shift(step),
+          icon: const Icon(Icons.add),
+          tooltip: 'More',
+        ),
+      ],
     );
   }
 }

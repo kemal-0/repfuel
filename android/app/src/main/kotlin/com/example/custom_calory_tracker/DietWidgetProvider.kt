@@ -3,6 +3,7 @@ package com.example.custom_tracker
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
@@ -21,7 +22,11 @@ class DietWidgetProvider : HomeWidgetProvider() {
                 setTextViewText(R.id.diet_remaining, widgetData.getString("diet_remaining", ""))
                 setOnClickPendingIntent(
                     R.id.widget_root,
-                    HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
+                    HomeWidgetLaunchIntent.getActivity(
+                        context,
+                        MainActivity::class.java,
+                        Uri.parse("customtracker://diary"),
+                    ),
                 )
             }
             appWidgetManager.updateAppWidget(id, views)

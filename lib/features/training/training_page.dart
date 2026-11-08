@@ -24,6 +24,7 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Program _program = const Program(name: 'My split');
   List<ProgramDay> _days = const [];
+  Set<int> _loggedToday = const {};
   bool _loading = true;
 
   int get _today => DateTime.now().weekday;
@@ -48,11 +49,13 @@ class _TrainingPageState extends State<TrainingPage> {
   Future<void> _load() async {
     final program = await _repository.program();
     final days = await _repository.days();
+    final logged = await _repository.loggedOn(DateTime.now());
     unawaited(HomeWidgets.sync());
     if (!mounted) return;
     setState(() {
       _program = program;
       _days = days;
+      _loggedToday = logged;
       _loading = false;
     });
   }
@@ -139,7 +142,12 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Future<void> _startWorkout(ProgramDay day) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => WorkoutPage(day: day)),
+      MaterialPageRoute(
+        builder: (_) => WorkoutPage(
+          day: day,
+          exercises: remainingExercises(day, _loggedToday),
+        ),
+      ),
     );
     await _load();
   }
@@ -164,49 +172,31 @@ class _TrainingPageState extends State<TrainingPage> {
       return;
     }
 
-    var resetNames = true;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('Clear split?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'This removes $exercises '
-                '${exercises == 1 ? 'exercise' : 'exercises'} from your '
-                'split. Logged history is kept and comes back when you add '
-                'the same exercise again.',
-              ),
-              const SizedBox(height: 12),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: resetNames,
-                onChanged: (value) =>
-                    setLocal(() => resetNames = value ?? true),
-                title: const Text('Also reset day names'),
-                subtitle: const Text('Turns every day back into a rest day'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Clear'),
-            ),
-          ],
+      builder: (context) => AlertDialog(
+        title: const Text('Clear split?'),
+        content: Text(
+          'This removes $exercises '
+          '${exercises == 1 ? 'exercise' : 'exercises'} from your '
+          'split. Logged history is kept and comes back when you add '
+          'the same exercise again.',
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
       ),
     );
     if (confirmed != true) return;
 
-    await _repository.clearSplit(resetDayNames: resetNames);
+    await _repository.clearSplit(resetDayNames: true);
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -306,16 +296,32 @@ class _TrainingPageState extends State<TrainingPage> {
                 if (_todayDay != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: FilledButton.icon(
-                      onPressed: () => _startWorkout(_todayDay!),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Start workout'),
-                    ),
+                    child: _buildWorkoutButton(_todayDay!),
                   ),
                 const Divider(height: 24),
                 ..._days.map(_buildDay),
               ],
             ),
+    );
+  }
+
+  Widget _buildWorkoutButton(ProgramDay day) {
+    final remaining = remainingExercises(day, _loggedToday);
+    if (remaining.isEmpty) {
+      return FilledButton.icon(
+        onPressed: null,
+        icon: const Icon(Icons.check),
+        label: const Text('Workout done today'),
+      );
+    }
+    return FilledButton.icon(
+      onPressed: () => _startWorkout(day),
+      icon: const Icon(Icons.play_arrow),
+      label: Text(
+        remaining.length < day.exercises.length
+            ? 'Continue workout'
+            : 'Start workout',
+      ),
     );
   }
 
@@ -341,7 +347,7 @@ class _TrainingPageState extends State<TrainingPage> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              day.isRest ? 'Rest' : day.name,
+              day.displayName,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

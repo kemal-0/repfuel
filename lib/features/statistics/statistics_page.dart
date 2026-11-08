@@ -1,6 +1,7 @@
 import 'package:custom_tracker/app/active_tab.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/training/data/measurements_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/weight/data/weight_repository.dart';
@@ -59,7 +60,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
   List<ExerciseDef> _exercises = const [];
   int? _exerciseId;
   List<ProgressPoint> _liftSeries = const [];
-  Map<ExerciseKind, double> _volume = const {};
+  bool _volumeOn = true;
+  DateTime _volumeDay = dayStart(DateTime.now());
+  Map<ExerciseKind, double> _dayVolume = const {};
+  Map<ExerciseKind, double> _averageVolume = const {};
 
   ExerciseDef? get _selectedExercise =>
       _exercises.where((item) => item.id == _exerciseId).firstOrNull;
@@ -145,8 +149,11 @@ class _StatisticsPageState extends State<StatisticsPage> {
             ),
     ];
     final volumeOn = await _settings.volumeTracking();
-    final volume = volumeOn
-        ? await _training.volumeSince(from)
+    final dayVolume = volumeOn
+        ? await _training.volumeOn(_volumeDay)
+        : const <ExerciseKind, double>{};
+    final averageVolume = volumeOn
+        ? await _training.averageDailyVolume()
         : const <ExerciseKind, double>{};
 
     if (!mounted) return;
@@ -165,7 +172,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
       _exercises = exercises;
       _exerciseId = exercise?.id;
       _liftSeries = liftSeries;
-      _volume = volume;
+      _volumeOn = volumeOn;
+      _dayVolume = dayVolume;
+      _averageVolume = averageVolume;
       _loading = false;
     });
   }
@@ -250,6 +259,78 @@ class _StatisticsPageState extends State<StatisticsPage> {
     await _load();
   }
 
+  Future<void> _pickVolumeDay() async {
+    final picked = await showMonthSheet(context: context, selected: _volumeDay);
+    if (picked == null) return;
+    setState(() => _volumeDay = dayStart(picked));
+    await _load();
+  }
+
+  List<Widget> _buildVolume(ThemeData theme) {
+    final isToday = _volumeDay == dayStart(DateTime.now());
+    final kinds = ExerciseKind.values.where(
+      (kind) =>
+          _dayVolume.containsKey(kind) || _averageVolume.containsKey(kind),
+    );
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    Widget row(String label, String day, String average, TextStyle? style) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(flex: 3, child: Text(label, style: style)),
+              Expanded(
+                flex: 3,
+                child: Text(day, textAlign: TextAlign.end, style: style),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(average, textAlign: TextAlign.end, style: style),
+              ),
+            ],
+          ),
+        );
+
+    return [
+      Row(
+        children: [
+          Text('Volume', style: theme.textTheme.titleMedium),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: _pickVolumeDay,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.calendar_today_outlined, size: 16),
+            label: Text(isToday ? 'Today' : dayKey(_volumeDay)),
+          ),
+        ],
+      ),
+      if (kinds.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('No training logged yet'),
+        )
+      else ...[
+        row('', isToday ? 'Today' : 'That day', 'Daily avg', muted),
+        for (final kind in kinds)
+          row(
+            kind.label,
+            _dayVolume[kind] == null
+                ? '—'
+                : formatVolume(kind, _dayVolume[kind]!),
+            _averageVolume[kind] == null
+                ? '—'
+                : formatVolume(kind, _averageVolume[kind]!),
+            theme.textTheme.bodyMedium,
+          ),
+        Text('Average covers the days you trained', style: muted),
+      ],
+      const Divider(height: 32),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -272,6 +353,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
+                if (_volumeOn) ..._buildVolume(theme),
                 SegmentedButton<StatsRange>(
                   segments: [
                     for (final range in StatsRange.values)
@@ -424,29 +506,6 @@ class _StatisticsPageState extends State<StatisticsPage> {
                         : 'Nothing logged in this range',
                   ),
                 ),
-                if (_volume.isNotEmpty) ...[
-                  const SizedBox(height: 24),
-                  Text('Volume', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  for (final entry in _volume.entries)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              entry.key.label,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                          Text(
-                            formatVolume(entry.key, entry.value),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
               ],
             ),
     );

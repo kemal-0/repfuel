@@ -78,7 +78,12 @@ class _MealReviewPageState extends State<MealReviewPage> {
             ? null
             : SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    16 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
                   child: FilledButton(
                     onPressed:
                         _saving ||

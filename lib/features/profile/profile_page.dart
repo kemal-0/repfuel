@@ -7,6 +7,7 @@ import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -386,11 +387,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Full-screen rest alert'),
-                  subtitle: const Text('Turns the screen on when rest ends'),
+                  subtitle: const Text(
+                    'Takes over the screen when the phone is locked. Android '
+                    'may ask you to allow alarms and full-screen alerts.',
+                  ),
                   value: _fullScreenAlert,
                   onChanged: (value) {
                     setState(() => _fullScreenAlert = value);
                     _settings.setFullScreenRestAlert(value);
+                    if (value) RestNotifications.instance.allowFullScreen();
                   },
                 ),
                 const SizedBox(height: 24),

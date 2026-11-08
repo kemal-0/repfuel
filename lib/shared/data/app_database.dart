@@ -177,7 +177,7 @@ class AppDatabase {
   ];
 
   static const _defaultDays = [
-    'Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs', '',
+    '', '', '', '', '', '', '',
   ];
 
   static const _defaultMeasurements = [

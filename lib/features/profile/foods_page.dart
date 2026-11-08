@@ -55,6 +55,14 @@ class _FoodsPageState extends State<FoodsPage> {
     await _load();
   }
 
+  Future<void> _add() async {
+    final created = await Navigator.of(context).push<Food>(
+      MaterialPageRoute(builder: (_) => const CustomFoodPage()),
+    );
+    if (created == null || !mounted) return;
+    await _load();
+  }
+
   Future<void> _openAssistant() async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const FoodAssistantPage()),
@@ -116,6 +124,11 @@ class _FoodsPageState extends State<FoodsPage> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _add,
+        icon: const Icon(Icons.add),
+        label: const Text('Add food'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(
@@ -137,6 +150,7 @@ class _FoodsPageState extends State<FoodsPage> {
                   child: visible.isEmpty
                       ? const Center(child: Text('No foods yet'))
                       : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 96),
                           itemCount: visible.length,
                           itemBuilder: (context, index) {
                             final food = visible[index];

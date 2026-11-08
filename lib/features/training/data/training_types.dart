@@ -125,7 +125,7 @@ bool shouldAddWeight(ExerciseKind kind, TargetRange target, SessionLog? last) {
 
 const defaultRestSeconds = 90;
 
-int restSeconds(TargetRange? rest) => rest?.max ?? defaultRestSeconds;
+int restSeconds(TargetRange? rest) => rest?.min ?? defaultRestSeconds;
 
 String _grouped(double value) {
   final digits = value.round().toString();

@@ -52,8 +52,8 @@ void main() {
   });
 
   group('rest duration', () {
-    test('uses the top of the rest range', () {
-      expect(restSeconds(const TargetRange(60, 90)), 90);
+    test('uses the bottom of the rest range', () {
+      expect(restSeconds(const TargetRange(60, 90)), 60);
       expect(restSeconds(const TargetRange(120, 120)), 120);
     });
 
@@ -88,14 +88,46 @@ void main() {
       now = start.add(const Duration(seconds: 20));
       expect(timer.remaining, 40);
 
-      timer.adjust(15);
-      expect(timer.remaining, 55);
-      expect(scheduled.last, start.add(const Duration(seconds: 75)));
+      timer.adjust(5);
+      expect(timer.remaining, 45);
+      expect(scheduled.last, start.add(const Duration(seconds: 65)));
 
       timer.skip();
       expect(timer.running, isFalse);
       expect(cancelled, 1);
     });
+  });
+
+  group('rest limits', () {
+    final start = DateTime(2026, 1, 1, 12);
+
+    test('allow about a fifth of the rest', () {
+      expect(restLimit(60), 10);
+      expect(restLimit(90), 20);
+      expect(restLimit(180), 35);
+      expect(restLimit(10), 5);
+    });
+
+    test('stop extending and shortening at the limit', () {
+      final timer = RestTimer(clock: () => start)..start(90);
+      for (var i = 0; i < 10; i++) {
+        timer.adjust(5);
+      }
+      expect(timer.remaining, 110);
+      expect(timer.canExtend, isFalse);
+      for (var i = 0; i < 20; i++) {
+        timer.adjust(-5);
+      }
+      expect(timer.remaining, 70);
+      expect(timer.canShorten, isFalse);
+    });
+  });
+
+  test('a set needs every value its kind uses', () {
+    expect(parseSet(ExerciseKind.weighted, '', '10'), isNull);
+    expect(parseSet(ExerciseKind.weighted, '60', ''), isNull);
+    expect(parseSet(ExerciseKind.weighted, '62,5', '8')!.amount, 8);
+    expect(parseSet(ExerciseKind.bodyweight, '', '12')!.kg, isNull);
   });
 
   group('workout page', () {
@@ -124,29 +156,73 @@ void main() {
       }
     }
 
-    testWidgets('finishing logs only ticked sets', (tester) async {
-      final seededDay = (await tester.runAsync(repository.days))!.first;
+    SlotDraft bench(int dayId) => SlotDraft(
+      dayId: dayId,
+      name: 'Bench',
+      kind: ExerciseKind.weighted,
+      sets: 3,
+      target: const TargetRange(8, 12),
+      rest: const TargetRange(60, 90),
+    );
+
+    SlotDraft dip(int dayId) => SlotDraft(
+      dayId: dayId,
+      name: 'Dip',
+      kind: ExerciseKind.bodyweight,
+      sets: 2,
+      target: const TargetRange(8, 12),
+    );
+
+    test('a day with no exercises is a rest day', () async {
+      final seeded = (await repository.days()).first;
+      await repository.saveDay(dayId: seeded.id, name: 'Push', slots: []);
+      final day = (await repository.days()).first;
+      expect(day.isRest, isTrue);
+      expect(day.displayName, 'Rest');
+      expect(day.name, '');
+    });
+
+    test('rest is reserved on a day with exercises', () async {
+      final seeded = (await repository.days()).first;
+      await repository.saveDay(
+        dayId: seeded.id,
+        name: 'REST',
+        slots: [bench(seeded.id)],
+      );
+      final day = (await repository.days()).first;
+      expect(day.isRest, isFalse);
+      expect(day.displayName, day.label);
+    });
+
+    test('logged exercises drop out of the workout', () async {
+      final seeded = (await repository.days()).first;
+      await repository.saveDay(
+        dayId: seeded.id,
+        name: 'Push',
+        slots: [bench(seeded.id), dip(seeded.id)],
+      );
+      final day = (await repository.days()).first;
+      await repository.logSession(day.exercises.first.defId, const [
+        SetLog(kg: 60, amount: 10),
+      ]);
+      final logged = await repository.loggedOn(DateTime.now());
+      expect(remainingExercises(day, logged).single.name, 'Dip');
+      await repository.logSession(day.exercises.last.defId, const [
+        SetLog(amount: 10),
+      ]);
+      expect(
+        remainingExercises(day, await repository.loggedOn(DateTime.now())),
+        isEmpty,
+      );
+    });
+
+    testWidgets('runs set by set and saves what was done', (tester) async {
+      final seeded = (await tester.runAsync(repository.days))!.first;
       await tester.runAsync(
         () => repository.saveDay(
-          dayId: seededDay.id,
+          dayId: seeded.id,
           name: 'Push',
-          slots: [
-            SlotDraft(
-              dayId: seededDay.id,
-              name: 'Bench',
-              kind: ExerciseKind.weighted,
-              sets: 3,
-              target: const TargetRange(8, 12),
-              rest: const TargetRange(60, 90),
-            ),
-            SlotDraft(
-              dayId: seededDay.id,
-              name: 'Dip',
-              kind: ExerciseKind.bodyweight,
-              sets: 2,
-              target: const TargetRange(8, 12),
-            ),
-          ],
+          slots: [bench(seeded.id), dip(seeded.id)],
         ),
       );
       final day = (await tester.runAsync(repository.days))!.first;
@@ -156,7 +232,10 @@ void main() {
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => WorkoutPage(day: day)),
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      WorkoutPage(day: day, exercises: day.exercises),
+                ),
               ),
               child: const Text('open'),
             ),
@@ -166,28 +245,40 @@ void main() {
       await tester.tap(find.text('open'));
       await settle(tester);
 
+      expect(find.text('Set 1 of 3'), findsOneWidget);
+      await tester.tap(find.text('Done set'));
+      await tester.pump();
+      expect(find.textContaining('Enter the weight'), findsOneWidget);
+
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(0), '60');
       await tester.enterText(fields.at(1), '10');
-      await tester.enterText(fields.at(2), '62,5');
-      await tester.enterText(fields.at(3), '8');
-      await tester.tap(find.byIcon(Icons.check_circle_outline).first);
-      await tester.pump();
-      expect(find.textContaining('Rest 1:30'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(FilledButton, 'Finish workout'));
+      await tester.tap(find.text('Done set'));
       await settle(tester);
+      expect(find.text('Rest'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^(1:00|0:5d)$')), findsOneWidget);
 
-      final bench = await tester.runAsync(
+      await tester.tap(find.text('Skip rest'));
+      await settle(tester);
+      expect(find.text('Set 2 of 3'), findsOneWidget);
+      expect(find.text('60'), findsOneWidget);
+
+      await tester.tap(find.text('Skip exercise'));
+      await settle(tester);
+      expect(find.text('Dip'), findsOneWidget);
+
+      await tester.tap(find.text('Skip exercise'));
+      await settle(tester);
+      expect(find.text('Workout complete'), findsOneWidget);
+
+      final sets = await tester.runAsync(
         () => repository.sessions(day.exercises[0].defId),
       );
-      final dip = await tester.runAsync(
+      final dips = await tester.runAsync(
         () => repository.sessions(day.exercises[1].defId),
       );
-      expect(bench!.single.sets.length, 1);
-      expect(bench.single.sets.single.kg, 60);
-      expect(bench.single.sets.single.amount, 10);
-      expect(dip, isEmpty);
+      expect(sets!.single.sets.single.kg, 60);
+      expect(dips, isEmpty);
     });
   });
 }
