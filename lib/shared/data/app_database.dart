@@ -1,3 +1,4 @@
+import 'package:custom_tracker/shared/data/legacy_training.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -7,7 +8,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _fileName = 'calory_tracker.db';
-  static const _version = 5;
+  static const _version = 6;
 
   Future<Database>? _opening;
 
@@ -76,6 +77,43 @@ class AppDatabase {
   }
 
 
+  static const _exerciseSchema = [
+    '''
+      CREATE TABLE exercise_defs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        kind TEXT NOT NULL DEFAULT 'weighted'
+      )
+    ''',
+    '''
+      CREATE TABLE exercises (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day_id INTEGER NOT NULL REFERENCES program_days(id) ON DELETE CASCADE,
+        def_id INTEGER NOT NULL REFERENCES exercise_defs(id) ON DELETE CASCADE,
+        sets INTEGER NOT NULL DEFAULT 3,
+        target_min INTEGER NOT NULL DEFAULT 8,
+        target_max INTEGER NOT NULL DEFAULT 8,
+        rest_min INTEGER,
+        rest_max INTEGER,
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''',
+    '''
+      CREATE TABLE set_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        def_id INTEGER NOT NULL REFERENCES exercise_defs(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        set_index INTEGER NOT NULL DEFAULT 0,
+        kg REAL,
+        amount REAL,
+        logged_at INTEGER NOT NULL
+      )
+    ''',
+    'CREATE INDEX idx_set_logs_def ON set_logs(def_id, day)',
+    'CREATE INDEX idx_set_logs_day ON set_logs(day)',
+  ];
+
   static const _trainingSchema = [
     '''
       CREATE TABLE program (
@@ -91,25 +129,7 @@ class AppDatabase {
         name TEXT NOT NULL DEFAULT ''
       )
     ''',
-    '''
-      CREATE TABLE exercises (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        day_id INTEGER NOT NULL REFERENCES program_days(id) ON DELETE CASCADE,
-        name TEXT NOT NULL,
-        sets INTEGER NOT NULL DEFAULT 3,
-        reps INTEGER NOT NULL DEFAULT 8,
-        position INTEGER NOT NULL DEFAULT 0
-      )
-    ''',
-    '''
-      CREATE TABLE lift_logs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
-        kg REAL NOT NULL,
-        day TEXT NOT NULL,
-        logged_at INTEGER NOT NULL
-      )
-    ''',
+    ..._exerciseSchema,
     '''
       CREATE TABLE measurement_types (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,7 +147,6 @@ class AppDatabase {
         UNIQUE(type_id, day)
       )
     ''',
-    'CREATE INDEX idx_lift_logs_exercise ON lift_logs(exercise_id, day)',
     'CREATE INDEX idx_measurements_type ON measurements(type_id, day)',
   ];
 
@@ -214,6 +233,29 @@ class AppDatabase {
     }
     if (oldVersion < 5) {
       await _createTraining(db);
+    } else if (oldVersion < 6) {
+      await migrateExerciseCatalog(db);
+    }
+  }
+
+  static Future<void> migrateExerciseCatalog(DatabaseExecutor db) async {
+    final converted = convertLegacyTraining(
+      await db.query('exercises'),
+      await db.query('lift_logs'),
+    );
+    await db.execute('DROP TABLE lift_logs');
+    await db.execute('DROP TABLE exercises');
+    for (final statement in _exerciseSchema) {
+      await db.execute(statement);
+    }
+    for (final row in converted.defs) {
+      await db.insert('exercise_defs', row);
+    }
+    for (final row in converted.slots) {
+      await db.insert('exercises', row);
+    }
+    for (final row in converted.logs) {
+      await db.insert('set_logs', row);
     }
   }
 }

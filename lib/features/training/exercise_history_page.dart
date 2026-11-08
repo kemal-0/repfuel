@@ -1,5 +1,7 @@
 import 'package:custom_tracker/features/training/data/training_repository.dart';
+import 'package:custom_tracker/features/training/log_session_sheet.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
 import 'package:flutter/material.dart';
@@ -15,10 +17,14 @@ class ExerciseHistoryPage extends StatefulWidget {
 
 class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   static final _repository = TrainingRepository(AppDatabase.instance);
+  static final _settings = SettingsStore.instance;
 
-  List<LiftPoint> _points = const [];
+  late String _name = widget.exercise.name;
+  List<SessionLog> _sessions = const [];
+  bool _perSet = true;
   bool _loading = true;
-  bool _changed = false;
+
+  ExerciseKind get _kind => widget.exercise.kind;
 
   @override
   void initState() {
@@ -27,177 +33,212 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   }
 
   Future<void> _load() async {
-    final points = await _repository.history(widget.exercise.id);
+    final sessions = await _repository.sessions(widget.exercise.defId);
+    final perSet = await _settings.volumeTracking();
     if (!mounted) return;
     setState(() {
-      _points = points;
+      _sessions = sessions;
+      _perSet = perSet;
       _loading = false;
     });
   }
 
-  static String _trim(double value) => value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toString();
-
   double? get _change {
-    if (_points.length < 2) return null;
-    return _points.last.kg - _points.first.kg;
+    final tops = _sessions
+        .map((session) => session.top(_kind))
+        .whereType<double>()
+        .toList();
+    if (tops.length < 2) return null;
+    return tops.last - tops.first;
   }
 
-  Future<void> _logWeight() async {
-    final controller = TextEditingController(
-      text: _points.isEmpty ? '' : _trim(_points.last.kg),
+  Future<void> _log() async {
+    final sets = await showLogSessionSheet(
+      context: context,
+      exercise: widget.exercise,
+      last: _sessions.isEmpty ? null : _sessions.last,
+      perSet: _perSet,
     );
-    final kg = await showDialog<double>(
+    if (sets == null) return;
+    await _repository.logSession(widget.exercise.defId, sets);
+    await _load();
+  }
+
+  Future<void> _delete(SessionLog session) async {
+    await _repository.deleteSession(widget.exercise.defId, session.day);
+    await _load();
+  }
+
+  Future<void> _rename() async {
+    final controller = TextEditingController(text: _name);
+    final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(widget.exercise.name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Working weight for ${widget.exercise.scheme}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Weight',
-                suffixText: 'kg',
-              ),
-            ),
-          ],
-        ),
+        title: const Text('Rename exercise'),
+        content: TextField(controller: controller, autofocus: true),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
-              final value = double.tryParse(
-                controller.text.replaceAll(',', '.'),
-              );
-              if (value == null || value <= 0 || value > 1000) return;
-              Navigator.of(context).pop(value);
-            },
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
             child: const Text('Save'),
           ),
         ],
       ),
     );
-    if (kg == null) return;
-    await _repository.logLift(widget.exercise.id, kg);
-    _changed = true;
-    await _load();
+    if (name == null || name.isEmpty) return;
+    final renamed = await _repository.renameDef(widget.exercise.defId, name);
+    if (!mounted) return;
+    if (renamed) {
+      setState(() => _name = name);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('An exercise with that name exists')),
+      );
+    }
   }
 
-  Future<void> _delete(LiftPoint point) async {
-    await _repository.deleteLift(point.id);
-    _changed = true;
-    await _load();
+  Future<void> _deleteExercise() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $_name?'),
+        content: Text(
+          'This removes it from every training day and deletes '
+          '${_sessions.length} logged '
+          '${_sessions.length == 1 ? 'session' : 'sessions'}. '
+          'It cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _repository.deleteDef(widget.exercise.defId);
+    if (mounted) Navigator.of(context).pop();
   }
+
+  String _display(double? value) => value == null
+      ? 'Nothing logged'
+      : '${trimNumber(value)} ${_kind.chartUnit}';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final change = _change;
+    final current = _sessions.isEmpty ? null : _sessions.last.top(_kind);
 
-    return PopScope(
-      canPop: true,
-      onPopInvokedWithResult: (_, _) {},
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.exercise.name),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.check),
-              tooltip: 'Done',
-              onPressed: () => Navigator.of(context).pop(_changed),
-            ),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _logWeight,
-          icon: const Icon(Icons.add),
-          label: const Text('Log weight'),
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.only(bottom: 96),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Row(
-                      children: [
-                        Text(
-                          _points.isEmpty
-                              ? 'No weight logged'
-                              : '${_trim(_points.last.kg)} kg',
-                          style: theme.textTheme.headlineMedium,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_name),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'rename') _rename();
+              if (value == 'delete') _deleteExercise();
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'rename', child: Text('Rename')),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text('Delete exercise and history'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _log,
+        icon: const Icon(Icons.add),
+        label: const Text('Log'),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.only(bottom: 96),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(
+                    children: [
+                      Text(
+                        _display(current),
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
                           widget.exercise.scheme,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const Spacer(),
-                        if (change != null)
-                          Text(
-                            '${change > 0 ? '+' : ''}${_trim(change)} kg',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: change >= 0
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.error,
-                            ),
+                      ),
+                      if (change != null)
+                        Text(
+                          '${change > 0 ? '+' : ''}${trimNumber(change)} '
+                          '${_kind.chartUnit}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: change >= 0
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.error,
                           ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 220,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 16),
-                      child: ProgressChart(
-                        points: [
-                          for (final point in _points)
-                            ProgressPoint(point.day, point.kg),
-                        ],
-                        unit: 'kg',
-                        stepped: true,
-                        extendToToday: true,
-                        emptyLabel: 'Log a weight to start tracking',
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 32),
-                  if (_points.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: Text('No entries yet')),
-                    )
-                  else
-                    for (final point in _points.reversed)
-                      ListTile(
-                        title: Text('${_trim(point.kg)} kg'),
-                        subtitle: Text(dayKey(point.day)),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _delete(point),
                         ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 220,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: ProgressChart(
+                      points: [
+                        for (final session in _sessions)
+                          if (session.top(_kind) != null)
+                            ProgressPoint(session.day, session.top(_kind)!),
+                      ],
+                      unit: _kind.chartUnit,
+                      stepped: _kind.usesWeight,
+                      extendToToday: _kind.usesWeight,
+                      emptyLabel: 'Log a session to start tracking',
+                    ),
+                  ),
+                ),
+                const Divider(height: 32),
+                if (_sessions.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: Text('No entries yet')),
+                  )
+                else
+                  for (final session in _sessions.reversed)
+                    ListTile(
+                      title: Text(session.summary(_kind)),
+                      subtitle: Text(
+                        session.volume(_kind) > 0
+                            ? '${dayKey(session.day)}  ·  '
+                                  '${formatVolume(_kind, session.volume(_kind))}'
+                            : dayKey(session.day),
                       ),
-                ],
-              ),
-      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _delete(session),
+                      ),
+                    ),
+              ],
+            ),
     );
   }
 }

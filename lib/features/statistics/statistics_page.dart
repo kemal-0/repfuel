@@ -9,6 +9,7 @@ import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:custom_tracker/shared/widgets/macro_split.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
+import 'package:custom_tracker/shared/widgets/search_picker.dart';
 import 'package:custom_tracker/shared/widgets/weight_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -50,9 +51,26 @@ class _StatisticsPageState extends State<StatisticsPage> {
   int? _typeId;
   List<ProgressPoint> _typeSeries = const [];
 
-  List<Exercise> _exercises = const [];
+  List<ExerciseDef> _exercises = const [];
   int? _exerciseId;
   List<ProgressPoint> _liftSeries = const [];
+  Map<ExerciseKind, double> _volume = const {};
+
+  ExerciseDef? get _selectedExercise =>
+      _exercises.where((item) => item.id == _exerciseId).firstOrNull;
+
+  Future<void> _pickExercise() async {
+    final pick = await showSearchPicker<ExerciseDef>(
+      context: context,
+      title: 'Exercise',
+      items: _exercises,
+      label: (def) => def.name,
+      subtitle: (def) => def.kind.label,
+    );
+    if (pick?.item == null) return;
+    setState(() => _exerciseId = pick!.item!.id);
+    await _load();
+  }
 
   bool _loading = true;
 
@@ -103,15 +121,20 @@ class _StatisticsPageState extends State<StatisticsPage> {
               .map((point) => ProgressPoint(point.day, point.cm))
               .toList();
 
-    final exercises = await _training.allExercises();
-    final exerciseId = exercises.any((item) => item.id == _exerciseId)
-        ? _exerciseId
-        : (exercises.isEmpty ? null : exercises.first.id);
-    final liftSeries = exerciseId == null
-        ? <ProgressPoint>[]
-        : (await _training.history(exerciseId, from: from))
-              .map((point) => ProgressPoint(point.day, point.kg))
-              .toList();
+    final exercises = await _training.catalog();
+    final exercise =
+        exercises.where((item) => item.id == _exerciseId).firstOrNull ??
+        exercises.firstOrNull;
+    final liftSeries = <ProgressPoint>[
+      if (exercise != null)
+        for (final session in await _training.sessions(exercise.id, from: from))
+          if (session.top(exercise.kind) != null)
+            ProgressPoint(session.day, session.top(exercise.kind)!),
+    ];
+    final volumeOn = await _settings.volumeTracking();
+    final volume = volumeOn
+        ? await _training.volumeSince(from)
+        : const <ExerciseKind, double>{};
 
     if (!mounted) return;
     setState(() {
@@ -124,8 +147,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
       _typeId = typeId;
       _typeSeries = typeSeries;
       _exercises = exercises;
-      _exerciseId = exerciseId;
+      _exerciseId = exercise?.id;
       _liftSeries = liftSeries;
+      _volume = volume;
       _loading = false;
     });
   }
@@ -328,28 +352,21 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 const SizedBox(height: 24),
                 Row(
                   children: [
-                    Text('Lifts', style: theme.textTheme.titleMedium),
-                    const Spacer(),
-                    if (_exercises.isNotEmpty)
-                      Flexible(
-                        child: DropdownButton<int>(
-                          value: _exerciseId,
-                          isExpanded: true,
-                          underline: const SizedBox.shrink(),
-                          items: [
-                            for (final exercise in _exercises)
-                              DropdownMenuItem(
-                                value: exercise.id,
-                                child: Text(
-                                  exercise.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            setState(() => _exerciseId = value);
-                            _load();
-                          },
+                    Text('Exercises', style: theme.textTheme.titleMedium),
+                    const SizedBox(width: 16),
+                    if (_selectedExercise != null)
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: _pickExercise,
+                            iconAlignment: IconAlignment.end,
+                            icon: const Icon(Icons.search, size: 18),
+                            label: Text(
+                              _selectedExercise!.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -359,14 +376,37 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   height: 180,
                   child: ProgressChart(
                     points: _liftSeries,
-                    unit: 'kg',
-                    stepped: true,
-                    extendToToday: true,
+                    unit: _selectedExercise?.kind.chartUnit ?? 'kg',
+                    stepped: _selectedExercise?.kind.usesWeight ?? true,
+                    extendToToday: _selectedExercise?.kind.usesWeight ?? true,
                     emptyLabel: _exercises.isEmpty
                         ? 'Add exercises on the Training tab'
-                        : 'No weight logged in this range',
+                        : 'Nothing logged in this range',
                   ),
                 ),
+                if (_volume.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text('Volume', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  for (final entry in _volume.entries)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              entry.key.label,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ),
+                          Text(
+                            formatVolume(entry.key, entry.value),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ],
             ),
     );

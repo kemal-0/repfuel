@@ -24,6 +24,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final _keyController = TextEditingController();
   final _modelController = TextEditingController();
 
+  bool _volumeTracking = true;
   AiProvider _provider = AiProvider.claude;
   Map<AiProvider, String> _aiKeys = {};
   Map<AiProvider, String> _aiModels = {};
@@ -52,6 +53,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final target = await _settings.calorieTarget();
     final protein = await _settings.proteinTarget();
     final goal = await _settings.goalWeight();
+    final volumeTracking = await _settings.volumeTracking();
     final provider = await _settings.aiProvider();
     final keys = <AiProvider, String>{};
     final models = <AiProvider, String>{};
@@ -64,6 +66,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _targetController.text = target.toString();
       _proteinController.text = protein > 0 ? protein.toString() : '';
       _goalController.text = goal?.toStringAsFixed(1) ?? '';
+      _volumeTracking = volumeTracking;
       _provider = provider;
       _aiKeys = keys;
       _aiModels = models;
@@ -285,7 +288,21 @@ class _ProfilePageState extends State<ProfilePage> {
                 FilledButton(onPressed: _save, child: const Text('Save')),
                 const SizedBox(height: 32),
                 const AppearanceSection(),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
+                Text('Training', style: theme.textTheme.titleMedium),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Track sets and volume'),
+                  subtitle: const Text(
+                    'Log every set. Off logs one value per session.',
+                  ),
+                  value: _volumeTracking,
+                  onChanged: (value) {
+                    setState(() => _volumeTracking = value);
+                    _settings.setVolumeTracking(value);
+                  },
+                ),
+                const SizedBox(height: 24),
                 Text('Food database', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 ListTile(

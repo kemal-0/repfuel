@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/legacy_training.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:path_provider/path_provider.dart';
@@ -38,7 +39,7 @@ class BackupService {
   static final BackupService instance = BackupService._();
 
   static const _magic = 'CCTB1';
-  static const _formatVersion = 1;
+  static const _formatVersion = 2;
   static const _saltLength = 16;
   static const _nonceLength = 12;
   static const _macLength = 16;
@@ -68,8 +69,9 @@ class BackupService {
       'weights': await db.query('weights'),
       'program': await db.query('program'),
       'program_days': await db.query('program_days'),
+      'exercise_defs': await db.query('exercise_defs'),
       'exercises': await db.query('exercises'),
-      'lift_logs': await db.query('lift_logs'),
+      'set_logs': await db.query('set_logs'),
       'measurement_types': await db.query('measurement_types'),
       'measurements': await db.query('measurements'),
     };
@@ -158,6 +160,16 @@ class BackupService {
     List<Map<String, Object?>> table(String name) =>
         (doc[name] as List? ?? const []).cast<Map<String, Object?>>();
 
+    final legacy = doc.containsKey('lift_logs')
+        ? convertLegacyTraining(table('exercises'), table('lift_logs'))
+        : null;
+    List<Map<String, Object?>> training(String name) => switch (name) {
+      'exercise_defs' when legacy != null => legacy.defs,
+      'exercises' when legacy != null => legacy.slots,
+      'set_logs' when legacy != null => legacy.logs,
+      _ => table(name),
+    };
+
     final db = await _db.database;
     await db.transaction((txn) async {
       for (final name in _restoreOrder.reversed) {
@@ -173,7 +185,7 @@ class BackupService {
         await txn.insert('weights', row);
       }
       for (final name in _trainingTables) {
-        for (final row in table(name)) {
+        for (final row in training(name)) {
           await txn.insert(name, row);
         }
       }
@@ -203,8 +215,9 @@ class BackupService {
   static const _trainingTables = [
     'program',
     'program_days',
+    'exercise_defs',
     'exercises',
-    'lift_logs',
+    'set_logs',
     'measurement_types',
     'measurements',
   ];

@@ -1,14 +1,10 @@
 import 'dart:ui';
 
+import 'package:custom_tracker/shared/name_key.dart';
+
 bool get _deviceTurkish => PlatformDispatcher.instance.locale.languageCode == 'tr';
 
-String mealKey(String name) => name
-    .trim()
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .replaceAll('İ', 'i')
-    .replaceAll('I', 'i')
-    .replaceAll('ı', 'i')
-    .toLowerCase();
+String mealKey(String name) => nameKey(name);
 
 String normalizeMealName(String name, {bool? turkish}) => name
     .trim()

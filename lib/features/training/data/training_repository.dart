@@ -1,5 +1,10 @@
+import 'package:custom_tracker/features/training/data/training_types.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/name_key.dart';
+import 'package:sqflite/sqflite.dart';
+
+export 'package:custom_tracker/features/training/data/training_types.dart';
 
 const weekdayNames = [
   'Monday',
@@ -24,28 +29,91 @@ class Program {
   }
 }
 
+class ExerciseDef {
+  const ExerciseDef({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.logCount,
+  });
+
+  final int id;
+  final String name;
+  final ExerciseKind kind;
+  final int logCount;
+}
+
 class Exercise {
   const Exercise({
     required this.id,
+    required this.defId,
     required this.dayId,
     required this.name,
+    required this.kind,
     required this.sets,
-    required this.reps,
+    required this.target,
+    required this.rest,
     required this.position,
     this.currentKg,
+    this.currentAmount,
     this.lastChanged,
   });
 
   final int id;
+  final int defId;
   final int dayId;
   final String name;
+  final ExerciseKind kind;
   final int sets;
-  final int reps;
+  final TargetRange target;
+  final TargetRange? rest;
   final int position;
   final double? currentKg;
+  final double? currentAmount;
   final DateTime? lastChanged;
 
-  String get scheme => '$sets x $reps';
+  String get scheme => '$sets x ${target.label}${kind.targetSuffix}';
+
+  double? get current => kind.usesWeight ? currentKg : currentAmount;
+}
+
+class SlotDraft {
+  SlotDraft({
+    this.id,
+    this.defId,
+    required this.dayId,
+    required this.name,
+    required this.kind,
+    required this.sets,
+    required this.target,
+    this.rest,
+  });
+
+  factory SlotDraft.of(Exercise exercise) => SlotDraft(
+    id: exercise.id,
+    defId: exercise.defId,
+    dayId: exercise.dayId,
+    name: exercise.name,
+    kind: exercise.kind,
+    sets: exercise.sets,
+    target: exercise.target,
+    rest: exercise.rest,
+  );
+
+  final int? id;
+  int? defId;
+  int dayId;
+  String name;
+  ExerciseKind kind;
+  int sets;
+  TargetRange target;
+  TargetRange? rest;
+
+  String get scheme => '$sets x ${target.label}${kind.targetSuffix}';
+
+  String get signature =>
+      '$id|$defId|$dayId|$name|${kind.name}|$sets|${target.min}|${target.max}|'
+      '${rest?.min}|${rest?.max}';
 }
 
 class ProgramDay {
@@ -63,13 +131,6 @@ class ProgramDay {
 
   bool get isRest => name.trim().isEmpty;
   String get label => weekdayNames[weekday - 1];
-}
-
-class LiftPoint {
-  const LiftPoint({required this.id, required this.day, required this.kg});
-  final int id;
-  final DateTime day;
-  final double kg;
 }
 
 class TrainingRepository {
@@ -108,14 +169,16 @@ class TrainingRepository {
     final dayRows = await db.query('program_days', orderBy: 'weekday ASC');
 
     final exerciseRows = await db.rawQuery('''
-      SELECT e.*,
-             (SELECT l.kg FROM lift_logs l
-              WHERE l.exercise_id = e.id
-              ORDER BY l.day DESC, l.id DESC LIMIT 1) AS current_kg,
-             (SELECT l.day FROM lift_logs l
-              WHERE l.exercise_id = e.id
-              ORDER BY l.day DESC, l.id DESC LIMIT 1) AS last_day
+      SELECT e.*, d.name AS name, d.kind AS kind, latest.day AS last_day,
+             (SELECT MAX(s.kg) FROM set_logs s
+              WHERE s.def_id = e.def_id AND s.day = latest.day) AS current_kg,
+             (SELECT MAX(s.amount) FROM set_logs s
+              WHERE s.def_id = e.def_id AND s.day = latest.day) AS current_amount
       FROM exercises e
+      JOIN exercise_defs d ON d.id = e.def_id
+      LEFT JOIN (
+        SELECT def_id, MAX(day) AS day FROM set_logs GROUP BY def_id
+      ) latest ON latest.def_id = e.def_id
       ORDER BY e.position ASC, e.id ASC
     ''');
 
@@ -123,15 +186,26 @@ class TrainingRepository {
     for (final row in exerciseRows) {
       final dayId = row['day_id'] as int;
       final lastDay = row['last_day'] as String?;
+      final restMin = row['rest_min'] as int?;
+      final restMax = row['rest_max'] as int?;
       byDay.putIfAbsent(dayId, () => []).add(
         Exercise(
           id: row['id'] as int,
+          defId: row['def_id'] as int,
           dayId: dayId,
           name: row['name'] as String,
+          kind: ExerciseKind.fromName(row['kind'] as String?),
           sets: row['sets'] as int,
-          reps: row['reps'] as int,
+          target: TargetRange(
+            row['target_min'] as int,
+            row['target_max'] as int,
+          ),
+          rest: restMin == null || restMax == null
+              ? null
+              : TargetRange(restMin, restMax),
           position: row['position'] as int,
           currentKg: (row['current_kg'] as num?)?.toDouble(),
+          currentAmount: (row['current_amount'] as num?)?.toDouble(),
           lastChanged: lastDay == null ? null : DateTime.tryParse(lastDay),
         ),
       );
@@ -149,165 +223,249 @@ class TrainingRepository {
         .toList();
   }
 
-  Future<void> renameDay(int dayId, String name) async {
+  Future<List<ExerciseDef>> catalog() async {
     final db = await _source.database;
-    await db.update(
-      'program_days',
-      {'name': name.trim()},
-      where: 'id = ?',
-      whereArgs: [dayId],
-    );
-  }
-
-  Future<void> addExercise({
-    required int dayId,
-    required String name,
-    required int sets,
-    required int reps,
-  }) async {
-    final db = await _source.database;
-    final rows = await db.rawQuery(
-      'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM exercises '
-      'WHERE day_id = ?',
-      [dayId],
-    );
-    await db.insert('exercises', {
-      'day_id': dayId,
-      'name': name.trim(),
-      'sets': sets,
-      'reps': reps,
-      'position': (rows.first['next'] as int?) ?? 0,
-    });
-  }
-
-  Future<void> updateExercise({
-    required int id,
-    required String name,
-    required int sets,
-    required int reps,
-  }) async {
-    final db = await _source.database;
-    await db.update(
-      'exercises',
-      {'name': name.trim(), 'sets': sets, 'reps': reps},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
-  Future<void> deleteExercise(int id) async {
-    final db = await _source.database;
-    await db.delete('exercises', where: 'id = ?', whereArgs: [id]);
-  }
-
-  Future<void> reorder(int dayId, List<int> orderedIds) async {
-    final db = await _source.database;
-    await db.transaction((txn) async {
-      for (var i = 0; i < orderedIds.length; i++) {
-        await txn.update(
-          'exercises',
-          {'position': i},
-          where: 'id = ? AND day_id = ?',
-          whereArgs: [orderedIds[i], dayId],
-        );
-      }
-    });
-  }
-
-  Future<void> moveExercise(int exerciseId, int targetDayId) async {
-    final db = await _source.database;
-    final rows = await db.rawQuery(
-      'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM exercises '
-      'WHERE day_id = ?',
-      [targetDayId],
-    );
-    await db.update(
-      'exercises',
-      {'day_id': targetDayId, 'position': (rows.first['next'] as int?) ?? 0},
-      where: 'id = ?',
-      whereArgs: [exerciseId],
-    );
-  }
-
-  Future<void> logLift(int exerciseId, double kg) async {
-    final db = await _source.database;
-    final today = dayKey(DateTime.now());
-    await db.delete(
-      'lift_logs',
-      where: 'exercise_id = ? AND day = ?',
-      whereArgs: [exerciseId, today],
-    );
-    await db.insert('lift_logs', {
-      'exercise_id': exerciseId,
-      'kg': kg,
-      'day': today,
-      'logged_at': DateTime.now().millisecondsSinceEpoch,
-    });
-  }
-
-  Future<List<LiftPoint>> history(int exerciseId, {DateTime? from}) async {
-    final db = await _source.database;
-    final rows = from == null
-        ? await db.query(
-            'lift_logs',
-            where: 'exercise_id = ?',
-            whereArgs: [exerciseId],
-            orderBy: 'day ASC',
-          )
-        : await db.query(
-            'lift_logs',
-            where: 'exercise_id = ? AND day >= ?',
-            whereArgs: [exerciseId, dayKey(from)],
-            orderBy: 'day ASC',
-          );
+    final rows = await db.rawQuery('''
+      SELECT d.id, d.name, d.kind, COUNT(s.id) AS log_count
+      FROM exercise_defs d
+      LEFT JOIN set_logs s ON s.def_id = d.id
+      GROUP BY d.id
+      ORDER BY d.name_key ASC
+    ''');
     return rows
         .map(
-          (row) => LiftPoint(
+          (row) => ExerciseDef(
             id: row['id'] as int,
-            day: DateTime.parse(row['day'] as String),
-            kg: (row['kg'] as num).toDouble(),
+            name: row['name'] as String,
+            kind: ExerciseKind.fromName(row['kind'] as String?),
+            logCount: row['log_count'] as int,
           ),
         )
         .toList();
   }
 
-  Future<int> liftCountFor(int exerciseId) async {
+  Future<void> saveDay({
+    required int dayId,
+    required String name,
+    required List<SlotDraft> slots,
+  }) async {
     final db = await _source.database;
-    final rows = await db.rawQuery(
-      'SELECT COUNT(*) AS n FROM lift_logs WHERE exercise_id = ?',
-      [exerciseId],
-    );
-    return (rows.first['n'] as int?) ?? 0;
+    await db.transaction((txn) async {
+      await txn.update(
+        'program_days',
+        {'name': name.trim()},
+        where: 'id = ?',
+        whereArgs: [dayId],
+      );
+
+      final existing = await txn.query(
+        'exercises',
+        columns: ['id'],
+        where: 'day_id = ?',
+        whereArgs: [dayId],
+      );
+      final kept = slots.map((slot) => slot.id).toSet();
+      for (final row in existing) {
+        if (!kept.contains(row['id'])) {
+          await txn.delete(
+            'exercises',
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+
+      var position = 0;
+      for (final slot in slots.where((slot) => slot.dayId == dayId)) {
+        await _writeSlot(txn, slot, position++);
+      }
+      for (final slot in slots.where((slot) => slot.dayId != dayId)) {
+        final rows = await txn.rawQuery(
+          'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM exercises '
+          'WHERE day_id = ?',
+          [slot.dayId],
+        );
+        await _writeSlot(txn, slot, (rows.first['next'] as int?) ?? 0);
+      }
+    });
   }
 
-  Future<(int exercises, int logs)> splitStats() async {
+  Future<void> _writeSlot(Transaction txn, SlotDraft slot, int position) async {
+    final defId = await _resolveDef(txn, slot);
+    final values = {
+      'day_id': slot.dayId,
+      'def_id': defId,
+      'sets': slot.sets,
+      'target_min': slot.target.min,
+      'target_max': slot.target.max,
+      'rest_min': slot.rest?.min,
+      'rest_max': slot.rest?.max,
+      'position': position,
+    };
+    if (slot.id == null) {
+      await txn.insert('exercises', values);
+    } else {
+      await txn.update(
+        'exercises',
+        values,
+        where: 'id = ?',
+        whereArgs: [slot.id],
+      );
+    }
+  }
+
+  Future<int> _resolveDef(Transaction txn, SlotDraft slot) async {
+    final key = nameKey(slot.name);
+    final rows = slot.defId != null
+        ? await txn.query(
+            'exercise_defs',
+            where: 'id = ?',
+            whereArgs: [slot.defId],
+            limit: 1,
+          )
+        : await txn.query(
+            'exercise_defs',
+            where: 'name_key = ?',
+            whereArgs: [key],
+            limit: 1,
+          );
+    if (rows.isEmpty) {
+      return txn.insert('exercise_defs', {
+        'name': slot.name.trim(),
+        'name_key': key,
+        'kind': slot.kind.name,
+      });
+    }
+
+    final defId = rows.first['id'] as int;
+    if (rows.first['kind'] != slot.kind.name) {
+      final logs = await txn.rawQuery(
+        'SELECT COUNT(*) AS n FROM set_logs WHERE def_id = ?',
+        [defId],
+      );
+      if (logs.first['n'] == 0) {
+        await txn.update(
+          'exercise_defs',
+          {'kind': slot.kind.name},
+          where: 'id = ?',
+          whereArgs: [defId],
+        );
+      }
+    }
+    return defId;
+  }
+
+  Future<bool> renameDef(int defId, String name) async {
     final db = await _source.database;
-    final ex = await db.rawQuery('SELECT COUNT(*) AS n FROM exercises');
-    final logs = await db.rawQuery('SELECT COUNT(*) AS n FROM lift_logs');
-    return (
-      (ex.first['n'] as int?) ?? 0,
-      (logs.first['n'] as int?) ?? 0,
+    final key = nameKey(name);
+    final clash = await db.query(
+      'exercise_defs',
+      where: 'name_key = ? AND id <> ?',
+      whereArgs: [key, defId],
+      limit: 1,
     );
+    if (clash.isNotEmpty) return false;
+    await db.update(
+      'exercise_defs',
+      {'name': name.trim(), 'name_key': key},
+      where: 'id = ?',
+      whereArgs: [defId],
+    );
+    return true;
+  }
+
+  Future<void> deleteDef(int defId) async {
+    final db = await _source.database;
+    await db.delete('exercise_defs', where: 'id = ?', whereArgs: [defId]);
+  }
+
+  Future<void> logSession(int defId, List<SetLog> sets) async {
+    final db = await _source.database;
+    final today = dayKey(DateTime.now());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'set_logs',
+        where: 'def_id = ? AND day = ?',
+        whereArgs: [defId, today],
+      );
+      for (var i = 0; i < sets.length; i++) {
+        await txn.insert('set_logs', {
+          'def_id': defId,
+          'day': today,
+          'set_index': i,
+          'kg': sets[i].kg,
+          'amount': sets[i].amount,
+          'logged_at': now,
+        });
+      }
+    });
+  }
+
+  Future<void> deleteSession(int defId, DateTime day) async {
+    final db = await _source.database;
+    await db.delete(
+      'set_logs',
+      where: 'def_id = ? AND day = ?',
+      whereArgs: [defId, dayKey(day)],
+    );
+  }
+
+  Future<List<SessionLog>> sessions(int defId, {DateTime? from}) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'set_logs',
+      where: from == null ? 'def_id = ?' : 'def_id = ? AND day >= ?',
+      whereArgs: from == null ? [defId] : [defId, dayKey(from)],
+      orderBy: 'day ASC, set_index ASC',
+    );
+    final byDay = <String, List<SetLog>>{};
+    for (final row in rows) {
+      byDay.putIfAbsent(row['day'] as String, () => []).add(
+        SetLog(
+          kg: (row['kg'] as num?)?.toDouble(),
+          amount: (row['amount'] as num?)?.toDouble(),
+        ),
+      );
+    }
+    return [
+      for (final entry in byDay.entries)
+        SessionLog(day: DateTime.parse(entry.key), sets: entry.value),
+    ];
+  }
+
+  Future<Map<ExerciseKind, double>> volumeSince(DateTime? from) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery('''
+      SELECT d.kind AS kind,
+             SUM(CASE WHEN d.kind = 'weighted' THEN s.kg * s.amount
+                      ELSE s.amount END) AS total
+      FROM set_logs s
+      JOIN exercise_defs d ON d.id = s.def_id
+      WHERE s.amount IS NOT NULL ${from == null ? '' : 'AND s.day >= ?'}
+      GROUP BY d.kind
+    ''', from == null ? const [] : [dayKey(from)]);
+    return {
+      for (final row in rows)
+        if (((row['total'] as num?) ?? 0) > 0)
+          ExerciseKind.fromName(row['kind'] as String?):
+              (row['total'] as num).toDouble(),
+    };
+  }
+
+  Future<int> exerciseCount() async {
+    final db = await _source.database;
+    final rows = await db.rawQuery('SELECT COUNT(*) AS n FROM exercises');
+    return (rows.first['n'] as int?) ?? 0;
   }
 
   Future<void> clearSplit({required bool resetDayNames}) async {
     final db = await _source.database;
     await db.transaction((txn) async {
-      await txn.delete('lift_logs');
       await txn.delete('exercises');
       if (resetDayNames) {
         await txn.update('program_days', {'name': ''});
       }
     });
-  }
-
-  Future<void> deleteLift(int logId) async {
-    final db = await _source.database;
-    await db.delete('lift_logs', where: 'id = ?', whereArgs: [logId]);
-  }
-
-  Future<List<Exercise>> allExercises() async {
-    final all = await days();
-    return [for (final day in all) ...day.exercises];
   }
 }

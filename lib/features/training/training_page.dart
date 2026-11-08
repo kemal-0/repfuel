@@ -134,10 +134,10 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   Future<void> _clearSplit() async {
-    final (exercises, logs) = await _repository.splitStats();
+    final exercises = await _repository.exerciseCount();
     if (!mounted) return;
 
-    if (exercises == 0 && logs == 0) {
+    if (exercises == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Nothing to clear')),
       );
@@ -155,11 +155,10 @@ class _TrainingPageState extends State<TrainingPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'This deletes $exercises '
-                '${exercises == 1 ? 'exercise' : 'exercises'} and '
-                '$logs logged ${logs == 1 ? 'weight' : 'weights'}. '
-                'Your whole lifting progression goes with it and cannot '
-                'be recovered.',
+                'This removes $exercises '
+                '${exercises == 1 ? 'exercise' : 'exercises'} from your '
+                'split. Logged history is kept and comes back when you add '
+                'the same exercise again.',
               ),
               const SizedBox(height: 12),
               CheckboxListTile(
@@ -169,10 +168,6 @@ class _TrainingPageState extends State<TrainingPage> {
                     setLocal(() => resetNames = value ?? true),
                 title: const Text('Also reset day names'),
                 subtitle: const Text('Turns every day back into a rest day'),
-              ),
-              Text(
-                'Export a backup first if you might want this back.',
-                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -205,10 +200,6 @@ class _TrainingPageState extends State<TrainingPage> {
     );
     await _load();
   }
-
-  static String _trim(double value) => value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toString();
 
   @override
   Widget build(BuildContext context) {
@@ -344,17 +335,21 @@ class _TrainingPageState extends State<TrainingPage> {
               contentPadding: const EdgeInsets.only(left: 32, right: 16),
               title: Text(exercise.name),
               subtitle: Text(
-                exercise.lastChanged == null
-                    ? exercise.scheme
-                    : '${exercise.scheme}  ·  since '
-                          '${dayKey(exercise.lastChanged!)}',
+                [
+                  exercise.scheme,
+                  if (exercise.rest != null)
+                    'Rest ${exercise.rest!.clockLabel}',
+                  if (exercise.lastChanged != null)
+                    'since ${dayKey(exercise.lastChanged!)}',
+                ].join('  ·  '),
               ),
               trailing: Text(
-                exercise.currentKg == null
-                    ? 'set kg'
-                    : '${_trim(exercise.currentKg!)} kg',
+                exercise.current == null
+                    ? 'log'
+                    : '${trimNumber(exercise.current!)} '
+                          '${exercise.kind.chartUnit}',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: exercise.currentKg == null
+                  color: exercise.current == null
                       ? theme.colorScheme.outline
                       : theme.colorScheme.primary,
                 ),

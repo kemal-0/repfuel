@@ -11,6 +11,7 @@ class SettingsStore {
   static const _kCalorieTarget = 'calorie_target';
   static const _kGoalWeight = 'goal_weight';
   static const _kProteinTarget = 'protein_target';
+  static const _kVolumeTracking = 'volume_tracking';
   static const _kAiProvider = 'ai_provider';
   static const _kLegacyApiKey = 'deepseek_api_key';
 
@@ -58,6 +59,17 @@ class SettingsStore {
     } else {
       await prefs.setDouble(_kGoalWeight, value);
     }
+    _bump();
+  }
+
+  Future<bool> volumeTracking() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kVolumeTracking) ?? true;
+  }
+
+  Future<void> setVolumeTracking(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kVolumeTracking, value);
     _bump();
   }
 
