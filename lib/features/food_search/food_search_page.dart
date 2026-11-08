@@ -6,6 +6,7 @@ import 'package:custom_tracker/features/food_search/data/food_search_repository.
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
+import 'package:custom_tracker/shared/net.dart';
 import 'package:custom_tracker/shared/nutrition_limits.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -160,11 +161,23 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
         return;
       }
       Navigator.of(context).pop(food);
+    } on OfflineException {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No internet connection.';
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Open Food Facts took too long. Try again.';
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Lookup failed. Check your connection.';
+        _error = 'Lookup failed. Try again.';
       });
     }
   }

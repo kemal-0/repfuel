@@ -312,6 +312,7 @@ class _SlotDialogState extends State<_SlotDialog> {
   );
 
   String? _nameError;
+  String? _setsError;
   String? _targetError;
   String? _restError;
 
@@ -352,17 +353,22 @@ class _SlotDialogState extends State<_SlotDialog> {
   }
 
   void _save() {
+    final sets = int.tryParse(_sets.text.trim());
     final target = TargetRange.parse(_target.text);
     final restText = _rest.text.trim();
     final rest = restText.isEmpty ? null : TargetRange.parse(restText);
     setState(() {
       _nameError = _name.isEmpty ? 'Choose an exercise' : null;
+      _setsError = sets == null || sets < 1 || sets > 20 ? '1 to 20' : null;
       _targetError = target == null ? 'Use a number or range, like 8-12' : null;
       _restError = restText.isNotEmpty && rest == null
           ? 'Use seconds like 60-90, or 1:30-2:00'
           : null;
     });
-    if (_nameError != null || _targetError != null || _restError != null) {
+    if (_nameError != null ||
+        _setsError != null ||
+        _targetError != null ||
+        _restError != null) {
       return;
     }
     Navigator.of(context).pop(
@@ -372,7 +378,7 @@ class _SlotDialogState extends State<_SlotDialog> {
         dayId: widget.existing?.dayId ?? widget.dayId,
         name: _name,
         kind: _kind,
-        sets: int.tryParse(_sets.text.trim()) ?? 3,
+        sets: sets!,
         target: target!,
         rest: rest,
       ),
@@ -426,7 +432,10 @@ class _SlotDialogState extends State<_SlotDialog> {
                   child: TextField(
                     controller: _sets,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Sets'),
+                    decoration: InputDecoration(
+                      labelText: 'Sets',
+                      errorText: _setsError,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

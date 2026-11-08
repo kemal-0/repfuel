@@ -1,7 +1,6 @@
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
-import 'package:sqflite/sqflite.dart';
 
 class FoodSearchRepository {
   const FoodSearchRepository(this._api, this._source);
@@ -65,11 +64,9 @@ class FoodSearchRepository {
       return food.copyWith(id: id);
     }
 
-    final id = await db.insert(
-      'foods',
-      food.toMap()..remove('id'),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    final known = await _localByBarcode(food.barcode!);
+    if (known != null) return known;
+    final id = await db.insert('foods', food.toMap()..remove('id'));
     return food.copyWith(id: id);
   }
 

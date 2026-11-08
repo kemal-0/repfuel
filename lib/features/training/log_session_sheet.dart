@@ -1,15 +1,22 @@
 import 'dart:math' as math;
 
 import 'package:custom_tracker/features/training/data/training_repository.dart';
+import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/material.dart';
 
-Future<List<SetLog>?> showLogSessionSheet({
+class LoggedSession {
+  const LoggedSession(this.sets, this.day);
+  final List<SetLog> sets;
+  final DateTime day;
+}
+
+Future<LoggedSession?> showLogSessionSheet({
   required BuildContext context,
   required Exercise exercise,
   required SessionLog? last,
   required bool perSet,
-}) => showModalBottomSheet<List<SetLog>>(
+}) => showModalBottomSheet<LoggedSession>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -45,6 +52,8 @@ class _LogSessionSheet extends StatefulWidget {
 
 class _LogSessionSheetState extends State<_LogSessionSheet> {
   late final List<_Row> _rows;
+  DateTime _day = dayStart(DateTime.now());
+  String? _error;
 
   ExerciseKind get _kind => widget.exercise.kind;
   bool get _showAmount => widget.perSet || !_kind.usesWeight;
@@ -54,7 +63,7 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
     super.initState();
     final previous = widget.last?.sets ?? const <SetLog>[];
     final count = widget.perSet
-        ? math.max(widget.exercise.sets, previous.length)
+        ? math.max(math.max(widget.exercise.sets, previous.length), 1)
         : 1;
     _rows = [
       for (var i = 0; i < count; i++)
@@ -83,16 +92,33 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
     return value == null || value <= 0 ? null : value;
   }
 
+  Future<void> _pickDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) setState(() => _day = dayStart(picked));
+  }
+
   void _save() {
     final sets = <SetLog>[];
     for (final row in _rows) {
       final kg = _kind.usesWeight ? _parse(row.kg.text) : null;
+      if (kg != null && Units.toKg(kg) > 1000) {
+        setState(() => _error = 'That weight looks too high.');
+        return;
+      }
       final amount = _showAmount ? _parse(row.amount.text) : null;
       if (_kind.usesWeight ? kg == null : amount == null) continue;
       sets.add(SetLog(kg: kg == null ? null : Units.toKg(kg), amount: amount));
     }
-    if (sets.isEmpty) return;
-    Navigator.of(context).pop(sets);
+    if (sets.isEmpty) {
+      setState(() => _error = 'Enter at least one set.');
+      return;
+    }
+    Navigator.of(context).pop(LoggedSession(sets, _day));
   }
 
   @override
@@ -120,7 +146,17 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
                         'Last ${last.summary(_kind)}',
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _pickDay,
+                icon: const Icon(Icons.calendar_today, size: 16),
+                label: Text(
+                  _day == dayStart(DateTime.now()) ? 'Today' : dayKey(_day),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             for (var i = 0; i < _rows.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -184,6 +220,14 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
                   ),
                   icon: const Icon(Icons.add),
                   label: const Text('Add set'),
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
             const SizedBox(height: 8),

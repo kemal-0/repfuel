@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:custom_tracker/shared/models/food.dart';
+import 'package:custom_tracker/shared/net.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
 
 class OffApi {
@@ -13,6 +16,7 @@ class OffApi {
   ];
 
   Future<Food?> byBarcode(String barcode) async {
+    await ensureOnline('world.openfoodfacts.org');
     final result = await OpenFoodAPIClient.getProductV3(
       ProductQueryConfiguration(
         barcode,
@@ -20,7 +24,7 @@ class OffApi {
         language: OpenFoodFactsLanguage.ENGLISH,
         fields: _fields,
       ),
-    );
+    ).timeout(const Duration(seconds: 12));
     final product = result.product;
     return product == null ? null : _toFood(product);
   }

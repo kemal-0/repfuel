@@ -56,20 +56,43 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   }
 
   Future<void> _log() async {
-    final sets = await showLogSessionSheet(
+    final logged = await showLogSessionSheet(
       context: context,
       exercise: widget.exercise,
       last: _sessions.isEmpty ? null : _sessions.last,
       perSet: _perSet,
     );
-    if (sets == null) return;
-    await _repository.logSession(widget.exercise.defId, sets);
+    if (logged == null) return;
+    await _repository.logSession(
+      widget.exercise.defId,
+      logged.sets,
+      day: logged.day,
+    );
     await _load();
   }
 
   Future<void> _delete(SessionLog session) async {
     await _repository.deleteSession(widget.exercise.defId, session.day);
     await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Session removed'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await _repository.logSession(
+                widget.exercise.defId,
+                session.sets,
+                day: session.day,
+              );
+              await _load();
+            },
+          ),
+        ),
+      );
   }
 
   Future<void> _rename() async {

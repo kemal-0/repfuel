@@ -370,7 +370,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 8),
                 Text(
                   'Keys are stored encrypted on this device only. '
-                  'Get one at ${_provider.keyHost}. Press Save above to apply.',
+                  'Get one at ${_provider.keyHost}.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -416,6 +416,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: _save, child: const Text('Save AI settings')),
                 const SizedBox(height: 32),
                 Text('Backup', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),

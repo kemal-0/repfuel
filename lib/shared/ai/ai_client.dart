@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/net.dart';
 import 'package:http/http.dart' as http;
 
 class AiException implements Exception {
@@ -20,7 +22,7 @@ class AiImage {
 class AiClient {
   const AiClient();
 
-  static const _timeout = Duration(seconds: 120);
+  static const _timeout = Duration(seconds: 90);
   static const _maxTokens = 16000;
 
   Future<String> complete(
@@ -37,12 +39,17 @@ class AiClient {
     final model = await settings.aiModel(provider);
 
     try {
+      await ensureOnline(provider.host);
       return await switch (provider) {
         AiProvider.claude => _claude(prompt, key, model, image, schema),
         AiProvider.openai => _openai(prompt, key, model, image, schema),
       }.timeout(_timeout);
     } on AiException {
       rethrow;
+    } on OfflineException {
+      throw AiException('No internet connection.');
+    } on TimeoutException {
+      throw AiException('${provider.label} took too long. Try again.');
     } on FormatException {
       throw AiException('Unexpected response from ${provider.label}.');
     } on TypeError {

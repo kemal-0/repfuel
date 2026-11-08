@@ -379,9 +379,13 @@ class TrainingRepository {
     await db.delete('exercise_defs', where: 'id = ?', whereArgs: [defId]);
   }
 
-  Future<void> logSession(int defId, List<SetLog> sets) async {
+  Future<void> logSession(
+    int defId,
+    List<SetLog> sets, {
+    DateTime? day,
+  }) async {
     final db = await _source.database;
-    final today = dayKey(DateTime.now());
+    final today = dayKey(day ?? DateTime.now());
     final now = DateTime.now().millisecondsSinceEpoch;
     await db.transaction((txn) async {
       await txn.delete(
