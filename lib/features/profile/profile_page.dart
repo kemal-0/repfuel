@@ -1,4 +1,5 @@
 import 'package:custom_tracker/features/profile/appearance_section.dart';
+import 'package:custom_tracker/features/profile/export_page.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
@@ -6,7 +7,6 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -168,53 +168,11 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _export() async {
-    final passphrase = await _askPassphrase(
-      'Encrypt backup?',
-      'Leave empty for a plain readable JSON file. Set a password and the '
-          'backup is encrypted - there is no way to recover it if you forget '
-          'the password.',
-    );
-    if (passphrase == null || !mounted) return;
-
-    setState(() => _busy = true);
-    try {
-      final file = await _backup.export(passphrase: passphrase);
-      if (!mounted) return;
-      setState(() => _busy = false);
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], text: 'Calory Tracker backup'),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _toast('Export failed: $e');
-    }
-  }
+  Future<void> _export() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => const ExportPage()));
 
   Future<void> _import() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore backup?'),
-        content: const Text(
-          'This replaces everything currently in the app - all foods, all '
-          'diary entries and all weigh-ins. Export first if you are not sure.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Choose file'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
     final picked = await FilePicker.pickFile();
     if (picked == null || !mounted) return;
     final bytes = await picked.readAsBytes();
@@ -232,7 +190,41 @@ class _ProfilePageState extends State<ProfilePage> {
 
     setState(() => _busy = true);
     try {
-      final summary = await _backup.import(bytes, passphrase: passphrase);
+      final plan = await _backup.read(bytes, passphrase: passphrase);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Restore backup?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in plan.lines)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(line),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Restore'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      setState(() => _busy = true);
+      final summary = await _backup.restore(plan);
       if (!mounted) return;
       setState(() => _busy = false);
       await _load();
@@ -422,7 +414,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 Text('Backup', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Text(
-                  'Export writes to a file.',
+                  'Export selected data to a file, or restore from one.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
