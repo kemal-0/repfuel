@@ -144,6 +144,18 @@ class DiaryRepository {
     });
   }
 
+  Future<void> refreshGoal(DateTime day) async {
+    final db = await _source.database;
+    final settings = SettingsStore.instance;
+    await db.insert('day_goals', {
+      'day': dayKey(day),
+      'calorie_target': await settings.calorieTarget(),
+      'protein_target': await settings.proteinTarget(),
+      'mode': (await settings.goalMode()).name,
+      'tolerance': await settings.goalTolerance(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<void> _stampGoal(Database db, DateTime day) async {
     final settings = SettingsStore.instance;
     await db.insert('day_goals', {

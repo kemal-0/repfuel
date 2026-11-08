@@ -1,7 +1,10 @@
+import 'package:custom_tracker/features/diary/data/day_goal.dart';
+import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/profile/appearance_section.dart';
 import 'package:custom_tracker/features/profile/export_page.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
+import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/units.dart';
@@ -22,9 +25,11 @@ class _ProfilePageState extends State<ProfilePage> {
   final _targetController = TextEditingController();
   final _proteinController = TextEditingController();
   final _goalController = TextEditingController();
+  final _toleranceController = TextEditingController();
   final _keyController = TextEditingController();
   final _modelController = TextEditingController();
 
+  GoalMode _goalMode = GoalMode.maintain;
   bool _volumeTracking = true;
   AiProvider _provider = AiProvider.claude;
   Map<AiProvider, String> _aiKeys = {};
@@ -45,6 +50,7 @@ class _ProfilePageState extends State<ProfilePage> {
     _targetController.dispose();
     _proteinController.dispose();
     _goalController.dispose();
+    _toleranceController.dispose();
     _keyController.dispose();
     _modelController.dispose();
     super.dispose();
@@ -54,6 +60,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final target = await _settings.calorieTarget();
     final protein = await _settings.proteinTarget();
     final goal = await _settings.goalWeight();
+    final goalMode = await _settings.goalMode();
+    final tolerance = await _settings.goalTolerance();
     final volumeTracking = await _settings.volumeTracking();
     final provider = await _settings.aiProvider();
     final keys = <AiProvider, String>{};
@@ -69,6 +77,8 @@ class _ProfilePageState extends State<ProfilePage> {
       _goalController.text = goal == null
           ? ''
           : Units.fromKg(goal).toStringAsFixed(1);
+      _goalMode = goalMode;
+      _toleranceController.text = tolerance.toString();
       _volumeTracking = volumeTracking;
       _provider = provider;
       _aiKeys = keys;
@@ -121,6 +131,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final goalText = _goalController.text.trim().replaceAll(',', '.');
     final goal = goalText.isEmpty ? null : double.tryParse(goalText);
     await _settings.setGoalWeight(goal == null ? null : Units.toKg(goal));
+
+    await _settings.setGoalMode(_goalMode);
+    final tolerance = int.tryParse(_toleranceController.text.trim());
+    if (tolerance != null) await _settings.setGoalTolerance(tolerance);
+    await DiaryRepository(AppDatabase.instance).refreshGoal(DateTime.now());
 
     _stashProvider();
     await _settings.setAiProvider(_provider);
@@ -290,6 +305,27 @@ class _ProfilePageState extends State<ProfilePage> {
                     labelText: 'Goal weight (optional)',
                     suffixText: Units.weight.label,
                     border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SegmentedButton<GoalMode>(
+                  segments: [
+                    for (final mode in GoalMode.values)
+                      ButtonSegment(value: mode, label: Text(mode.label)),
+                  ],
+                  selected: {_goalMode},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _goalMode = selection.first),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _toleranceController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Calorie tolerance',
+                    helperText: 'How far from the target still counts as met',
+                    suffixText: '%',
+                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),

@@ -1,3 +1,4 @@
+import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/widgets/chart_style.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -11,11 +12,15 @@ class CalorieBarChart extends StatelessWidget {
     required this.endDate,
     required this.caloriesByDay,
     required this.target,
+    required this.mode,
+    required this.tolerance,
   });
 
   final DateTime endDate;
   final Map<String, double> caloriesByDay;
   final double target;
+  final GoalMode mode;
+  final int tolerance;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +34,10 @@ class CalorieBarChart extends StatelessWidget {
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
+
+    final limit = target * (1 + tolerance / 100);
+    Color barColor(double value) =>
+        mode != GoalMode.bulk && value > limit ? colors.error : colors.primary;
 
     var peak = target;
     for (final value in values) {
@@ -57,8 +66,8 @@ class CalorieBarChart extends StatelessWidget {
                   toY: values[i],
                   width: 14,
                   color: i == days.length - 1
-                      ? colors.primary
-                      : colors.primary.withValues(alpha: 0.4),
+                      ? barColor(values[i])
+                      : barColor(values[i]).withValues(alpha: 0.4),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(4),
                   ),

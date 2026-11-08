@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/meal_sheet.dart';
 import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
@@ -6,6 +9,7 @@ import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:custom_tracker/shared/meal_name.dart';
 import 'package:custom_tracker/shared/widgets/calorie_bar_chart.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +31,8 @@ class _DiaryPageState extends State<DiaryPage> {
   Map<String, double> _week = const {};
   int _target = 2000;
   int _proteinTarget = 0;
+  GoalMode _mode = GoalMode.maintain;
+  int _tolerance = 5;
   bool _rating = false;
   bool _loading = true;
   bool _unlocked = false;
@@ -45,18 +51,24 @@ class _DiaryPageState extends State<DiaryPage> {
   }
 
   Future<void> _load() async {
-    final target = await _settings.calorieTarget();
-    final proteinTarget = await _settings.proteinTarget();
+    final stamped = (await _repository.goalsBetween(_date, _date))[dayKey(_date)];
+    final target = stamped?.calories ?? await _settings.calorieTarget();
+    final proteinTarget = stamped?.protein ?? await _settings.proteinTarget();
+    final mode = stamped?.mode ?? await _settings.goalMode();
+    final tolerance = stamped?.tolerance ?? await _settings.goalTolerance();
     final meals = await _repository.mealsForDay(_date);
     final totals = await _repository.totalsForDay(_date);
     final week = await _repository.caloriesByDay(
       _date.subtract(const Duration(days: 6)),
       _date,
     );
+    unawaited(HomeWidgets.sync());
     if (!mounted) return;
     setState(() {
       _target = target;
       _proteinTarget = proteinTarget;
+      _mode = mode;
+      _tolerance = tolerance;
       _meals = meals;
       _totals = totals;
       _week = week;
@@ -302,9 +314,11 @@ class _DiaryPageState extends State<DiaryPage> {
                             ? '${remaining.round()} kcal left'
                             : '${remaining.abs().round()} kcal over',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: remaining >= 0
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.error,
+                          color:
+                              _mode != GoalMode.bulk &&
+                                  -remaining > _target * _tolerance / 100
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.primary,
                         ),
                       ),
                       if (_proteinTarget > 0) ...[
@@ -334,6 +348,8 @@ class _DiaryPageState extends State<DiaryPage> {
                       endDate: _date,
                       caloriesByDay: _week,
                       target: _target.toDouble(),
+                      mode: _mode,
+                      tolerance: _tolerance,
                     ),
                   ),
                 ),
