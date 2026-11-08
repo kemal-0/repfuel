@@ -18,6 +18,7 @@ class SettingsStore {
   static const _kVolumeTracking = 'volume_tracking';
   static const _kWeightUnit = 'weight_unit';
   static const _kLengthUnit = 'length_unit';
+  static const _kFullScreenRestAlert = 'full_screen_rest_alert';
   static const _kAiProvider = 'ai_provider';
   static const _kLegacyApiKey = 'deepseek_api_key';
 
@@ -124,6 +125,17 @@ class SettingsStore {
   Future<void> setVolumeTracking(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kVolumeTracking, value);
+    _bump();
+  }
+
+  Future<bool> fullScreenRestAlert() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kFullScreenRestAlert) ?? false;
+  }
+
+  Future<void> setFullScreenRestAlert(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kFullScreenRestAlert, value);
     _bump();
   }
 

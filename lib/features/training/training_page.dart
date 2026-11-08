@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:custom_tracker/app/active_tab.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/training/day_edit_page.dart';
 import 'package:custom_tracker/features/training/exercise_history_page.dart';
 import 'package:custom_tracker/features/training/measurements_page.dart';
 import 'package:custom_tracker/features/training/split_import_page.dart';
+import 'package:custom_tracker/features/training/workout_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter/material.dart';
 
 class TrainingPage extends StatefulWidget {
@@ -44,6 +48,7 @@ class _TrainingPageState extends State<TrainingPage> {
   Future<void> _load() async {
     final program = await _repository.program();
     final days = await _repository.days();
+    unawaited(HomeWidgets.sync());
     if (!mounted) return;
     setState(() {
       _program = program;
@@ -121,6 +126,20 @@ class _TrainingPageState extends State<TrainingPage> {
 
     await _repository.saveProgram(
       Program(name: nameController.text.trim(), endDate: endDate),
+    );
+    await _load();
+  }
+
+  ProgramDay? get _todayDay {
+    for (final day in _days) {
+      if (day.weekday == _today && day.exercises.isNotEmpty) return day;
+    }
+    return null;
+  }
+
+  Future<void> _startWorkout(ProgramDay day) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => WorkoutPage(day: day)),
     );
     await _load();
   }
@@ -284,6 +303,15 @@ class _TrainingPageState extends State<TrainingPage> {
                     ),
                   ),
                 ),
+                if (_todayDay != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: FilledButton.icon(
+                      onPressed: () => _startWorkout(_todayDay!),
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('Start workout'),
+                    ),
+                  ),
                 const Divider(height: 24),
                 ..._days.map(_buildDay),
               ],

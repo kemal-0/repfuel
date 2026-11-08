@@ -31,6 +31,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   GoalMode _goalMode = GoalMode.maintain;
   bool _volumeTracking = true;
+  bool _fullScreenAlert = false;
   AiProvider _provider = AiProvider.claude;
   Map<AiProvider, String> _aiKeys = {};
   Map<AiProvider, String> _aiModels = {};
@@ -63,6 +64,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final goalMode = await _settings.goalMode();
     final tolerance = await _settings.goalTolerance();
     final volumeTracking = await _settings.volumeTracking();
+    final fullScreenAlert = await _settings.fullScreenRestAlert();
     final provider = await _settings.aiProvider();
     final keys = <AiProvider, String>{};
     final models = <AiProvider, String>{};
@@ -80,6 +82,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _goalMode = goalMode;
       _toleranceController.text = tolerance.toString();
       _volumeTracking = volumeTracking;
+      _fullScreenAlert = fullScreenAlert;
       _provider = provider;
       _aiKeys = keys;
       _aiModels = models;
@@ -378,6 +381,16 @@ class _ProfilePageState extends State<ProfilePage> {
                   onChanged: (value) {
                     setState(() => _volumeTracking = value);
                     _settings.setVolumeTracking(value);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Full-screen rest alert'),
+                  subtitle: const Text('Turns the screen on when rest ends'),
+                  value: _fullScreenAlert,
+                  onChanged: (value) {
+                    setState(() => _fullScreenAlert = value);
+                    _settings.setFullScreenRestAlert(value);
                   },
                 ),
                 const SizedBox(height: 24),

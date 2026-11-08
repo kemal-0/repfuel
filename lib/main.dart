@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:custom_tracker/app/app.dart';
 import 'package:custom_tracker/app/theme_controller.dart';
 import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
 
@@ -15,5 +18,6 @@ Future<void> main() async {
   await ThemeController.instance.load();
   await SettingsStore.instance.loadUnits();
   await FoodImages.init();
+  unawaited(HomeWidgets.sync());
   runApp(const App());
 }

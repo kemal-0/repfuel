@@ -116,6 +116,17 @@ class SessionLog {
       .join(', ');
 }
 
+bool shouldAddWeight(ExerciseKind kind, TargetRange target, SessionLog? last) {
+  if (!kind.usesWeight || last == null || last.sets.isEmpty) return false;
+  return last.sets.every(
+    (set) => set.kg != null && (set.amount ?? 0) >= target.max,
+  );
+}
+
+const defaultRestSeconds = 90;
+
+int restSeconds(TargetRange? rest) => rest?.max ?? defaultRestSeconds;
+
 String _grouped(double value) {
   final digits = value.round().toString();
   final buffer = StringBuffer();
