@@ -7,7 +7,7 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
-import 'package:custom_tracker/shared/widgets/macro_donut.dart';
+import 'package:custom_tracker/shared/widgets/macro_split.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
 import 'package:custom_tracker/shared/widgets/weight_chart.dart';
 import 'package:flutter/material.dart';
@@ -289,7 +289,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 const SizedBox(height: 24),
                 Text('Macros', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
-                SizedBox(height: 200, child: MacroDonut(totals: _totals)),
+                MacroSplit(totals: _totals),
                 const SizedBox(height: 24),
                 Row(
                   children: [

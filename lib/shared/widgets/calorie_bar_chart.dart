@@ -1,4 +1,5 @@
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/widgets/chart_style.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -19,11 +20,15 @@ class CalorieBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final days = List.generate(
       7,
       (i) => endDate.subtract(Duration(days: 6 - i)),
     );
     final values = days.map((d) => caloriesByDay[dayKey(d)] ?? 0).toList();
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
 
     var peak = target;
     for (final value in values) {
@@ -32,10 +37,11 @@ class CalorieBarChart extends StatelessWidget {
 
     return BarChart(
       BarChartData(
-        maxY: peak * 1.25,
+        maxY: peak * 1.15,
         alignment: BarChartAlignment.spaceAround,
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => colors.surfaceContainerHigh,
             getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
               '${rod.toY.round()} kcal',
               theme.textTheme.bodySmall ?? const TextStyle(),
@@ -50,9 +56,9 @@ class CalorieBarChart extends StatelessWidget {
                 BarChartRodData(
                   toY: values[i],
                   width: 14,
-                  color: values[i] > target
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
+                  color: i == days.length - 1
+                      ? colors.primary
+                      : colors.primary.withValues(alpha: 0.4),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(4),
                   ),
@@ -63,13 +69,9 @@ class CalorieBarChart extends StatelessWidget {
         gridData: const FlGridData(show: false),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
+          leftTitles: noAxis,
+          topTitles: noAxis,
+          rightTitles: noAxis,
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -83,7 +85,7 @@ class CalorieBarChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     _weekdayLabels[days[index].weekday - 1],
-                    style: theme.textTheme.bodySmall,
+                    style: labelStyle,
                   ),
                 );
               },
@@ -94,9 +96,15 @@ class CalorieBarChart extends StatelessWidget {
           horizontalLines: [
             HorizontalLine(
               y: target,
-              color: theme.colorScheme.outline,
+              color: colors.outline,
               strokeWidth: 1,
               dashArray: const [4, 4],
+              label: HorizontalLineLabel(
+                show: true,
+                alignment: Alignment.topRight,
+                style: labelStyle,
+                labelResolver: (line) => '${line.y.round()}',
+              ),
             ),
           ],
         ),

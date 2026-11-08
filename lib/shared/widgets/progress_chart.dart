@@ -1,3 +1,4 @@
+import 'package:custom_tracker/shared/widgets/chart_style.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -23,9 +24,12 @@ class ProgressChart extends StatelessWidget {
   final bool stepped;
   final bool extendToToday;
 
+  static const _maxDots = 20;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     if (points.isEmpty) {
       return Center(child: Text(emptyLabel));
     }
@@ -47,6 +51,7 @@ class ProgressChart extends StatelessWidget {
         ),
     ];
     final singlePoint = spots.length == 1;
+    final span = spots.last.x;
 
     var minY = series.first.value;
     var maxY = series.first.value;
@@ -54,69 +59,53 @@ class ProgressChart extends StatelessWidget {
       if (point.value < minY) minY = point.value;
       if (point.value > maxY) maxY = point.value;
     }
-    final pad = ((maxY - minY) * 0.2).clamp(0.5, 20.0);
-    final low = minY - pad;
-    final high = maxY + pad;
+    final scale = niceScale(minY, maxY);
 
     return LineChart(
       LineChartData(
-        minY: low,
-        maxY: high,
-        minX: singlePoint ? -1 : null,
-        maxX: singlePoint ? 1 : null,
-        gridData: const FlGridData(show: true, drawVerticalLine: false),
+        minY: scale.min,
+        maxY: scale.max,
+        minX: singlePoint ? -1 : 0,
+        maxX: singlePoint ? 1 : span,
+        gridData: chartGrid(theme, scale.step),
         borderData: FlBorderData(show: false),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipItems: (spots) => [
-              for (final spot in spots)
+            getTooltipColor: (_) => colors.surfaceContainerHigh,
+            getTooltipItems: (touched) => [
+              for (final spot in touched)
                 LineTooltipItem(
-                  '${spot.y.toStringAsFixed(1)} $unit',
+                  '${spot.y.toStringAsFixed(1)} $unit\n'
+                  '${shortDate(origin.add(Duration(days: spot.x.round())))}',
                   theme.textTheme.bodySmall ?? const TextStyle(),
                 ),
             ],
           ),
         ),
         titlesData: FlTitlesData(
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          bottomTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 44,
-              interval: (high - low) / 4,
-              getTitlesWidget: (value, meta) {
-                if (value <= meta.min || value >= meta.max) {
-                  return const SizedBox.shrink();
-                }
-                return Text(
-                  value.toStringAsFixed(1),
-                  style: theme.textTheme.bodySmall,
-                );
-              },
-            ),
-          ),
+          topTitles: noAxis,
+          rightTitles: noAxis,
+          bottomTitles: dateAxis(theme, origin, span),
+          leftTitles: valueAxis(theme, scale),
         ),
         lineBarsData: [
           LineChartBarData(
             spots: spots,
-            color: theme.colorScheme.primary,
-            barWidth: 2.5,
-            isCurved: !stepped,
+            color: colors.primary,
+            barWidth: 2,
             isStepLineChart: stepped,
-            preventCurveOverShooting: true,
+            lineChartStepData: const LineChartStepData(
+              stepDirection: LineChartStepData.stepDirectionForward,
+            ),
+            isStrokeCapRound: true,
             dotData: FlDotData(
-              show: true,
+              show: points.length <= _maxDots,
               getDotPainter: (spot, percent, bar, index) =>
                   FlDotCirclePainter(
-                    radius: 3,
-                    color: theme.colorScheme.primary,
-                    strokeWidth: 0,
+                    radius: index < points.length ? 4 : 0,
+                    color: colors.primary,
+                    strokeWidth: index < points.length ? 2 : 0,
+                    strokeColor: colors.surface,
                   ),
             ),
           ),
