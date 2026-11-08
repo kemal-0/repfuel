@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
-import 'package:custom_tracker/features/photo_meal/data/deepseek_api.dart';
+import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
+import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
-import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:flutter/material.dart';
@@ -20,9 +20,8 @@ class PhotoMealPage extends StatefulWidget {
 }
 
 class _PhotoMealPageState extends State<PhotoMealPage> {
-  static const _api = DeepSeekApi();
+  static const _api = MealAi();
   static final _diary = DiaryRepository(AppDatabase.instance);
-  static final _settings = SettingsStore.instance;
 
   final _picker = ImagePicker();
 
@@ -39,13 +38,6 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
     );
     if (picked == null || !mounted) return;
 
-    final key = await _settings.apiKey();
-    if (!mounted) return;
-    if (key == null || key.isEmpty) {
-      setState(() => _error = 'Add your DeepSeek API key in Profile first.');
-      return;
-    }
-
     setState(() {
       _photo = File(picked.path);
       _loading = true;
@@ -58,7 +50,6 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
       final items = await _api.analyse(
         imageBytes: bytes,
         mimeType: picked.mimeType ?? 'image/jpeg',
-        apiKey: key,
       );
       if (!mounted) return;
       setState(() {
@@ -66,17 +57,11 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
         _loading = false;
         if (items.isEmpty) _error = 'No food recognised in that photo.';
       });
-    } on DeepSeekException catch (e) {
+    } on AiException catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = e.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Could not reach DeepSeek. Check your connection.';
       });
     }
   }

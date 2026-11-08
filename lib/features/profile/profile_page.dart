@@ -1,4 +1,6 @@
+import 'package:custom_tracker/features/profile/appearance_section.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
+import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:file_picker/file_picker.dart';
@@ -20,6 +22,11 @@ class _ProfilePageState extends State<ProfilePage> {
   final _proteinController = TextEditingController();
   final _goalController = TextEditingController();
   final _keyController = TextEditingController();
+  final _modelController = TextEditingController();
+
+  AiProvider _provider = AiProvider.claude;
+  Map<AiProvider, String> _aiKeys = {};
+  Map<AiProvider, String> _aiModels = {};
 
   bool _loading = true;
   bool _keyVisible = false;
@@ -37,6 +44,7 @@ class _ProfilePageState extends State<ProfilePage> {
     _proteinController.dispose();
     _goalController.dispose();
     _keyController.dispose();
+    _modelController.dispose();
     super.dispose();
   }
 
@@ -44,14 +52,39 @@ class _ProfilePageState extends State<ProfilePage> {
     final target = await _settings.calorieTarget();
     final protein = await _settings.proteinTarget();
     final goal = await _settings.goalWeight();
-    final key = await _settings.apiKey();
+    final provider = await _settings.aiProvider();
+    final keys = <AiProvider, String>{};
+    final models = <AiProvider, String>{};
+    for (final candidate in AiProvider.values) {
+      keys[candidate] = await _settings.aiKey(candidate) ?? '';
+      models[candidate] = await _settings.aiModel(candidate);
+    }
     if (!mounted) return;
     setState(() {
       _targetController.text = target.toString();
       _proteinController.text = protein > 0 ? protein.toString() : '';
       _goalController.text = goal?.toStringAsFixed(1) ?? '';
-      _keyController.text = key ?? '';
+      _provider = provider;
+      _aiKeys = keys;
+      _aiModels = models;
+      _keyController.text = keys[provider]!;
+      _modelController.text = models[provider]!;
       _loading = false;
+    });
+  }
+
+  void _stashProvider() {
+    _aiKeys[_provider] = _keyController.text.trim();
+    _aiModels[_provider] = _modelController.text.trim();
+  }
+
+  void _switchProvider(AiProvider provider) {
+    _stashProvider();
+    setState(() {
+      _provider = provider;
+      _keyController.text = _aiKeys[provider] ?? '';
+      _modelController.text = _aiModels[provider] ?? '';
+      _keyVisible = false;
     });
   }
 
@@ -70,7 +103,12 @@ class _ProfilePageState extends State<ProfilePage> {
       goalText.isEmpty ? null : double.tryParse(goalText),
     );
 
-    await _settings.setApiKey(_keyController.text.trim());
+    _stashProvider();
+    await _settings.setAiProvider(_provider);
+    for (final provider in AiProvider.values) {
+      await _settings.setAiKey(provider, _aiKeys[provider] ?? '');
+      await _settings.setAiModel(provider, _aiModels[provider] ?? '');
+    }
 
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -246,6 +284,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 16),
                 FilledButton(onPressed: _save, child: const Text('Save')),
                 const SizedBox(height: 32),
+                const AppearanceSection(),
+                const SizedBox(height: 32),
                 Text('Food database', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 ListTile(
@@ -259,12 +299,37 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Text('Photo estimates', style: theme.textTheme.titleMedium),
+                Text('AI', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Text(
-                  'Stored encrypted on this device only. '
-                  'Get a key at platform.deepseek.com.',
+                  'Keys are stored encrypted on this device only. '
+                  'Get one at ${_provider.keyHost}. Press Save above to apply.',
                   style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<AiProvider>(
+                  segments: [
+                    for (final provider in AiProvider.values)
+                      ButtonSegment(
+                        value: provider,
+                        label: Text(provider.label),
+                      ),
+                  ],
+                  selected: {_provider},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) =>
+                      _switchProvider(selection.first),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _modelController,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: 'Model',
+                    hintText: _provider.defaultModel,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -273,7 +338,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   autocorrect: false,
                   enableSuggestions: false,
                   decoration: InputDecoration(
-                    labelText: 'DeepSeek API key',
+                    labelText: '${_provider.label} API key',
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
                       onPressed: () =>

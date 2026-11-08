@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'package:custom_tracker/shared/ai/ai_client.dart';
 
 class MealItem {
   MealItem({
@@ -37,19 +37,10 @@ class MealItem {
       };
 }
 
-class DeepSeekException implements Exception {
-  DeepSeekException(this.message);
-  final String message;
-  @override
-  String toString() => message;
-}
+class MealAi {
+  const MealAi();
 
-class DeepSeekApi {
-  const DeepSeekApi();
-
-  static const _endpoint = 'https://api.deepseek.com/chat/completions';
-  static const _model = 'deepseek-v4-flash-vision-exp';
-  static const _textModel = 'deepseek-v4-flash';
+  static const _client = AiClient();
 
   static const _ratePrompt = '''
 You are a pragmatic nutrition coach. You are given one day of food logging.
@@ -62,123 +53,66 @@ If the data looks obviously wrong (an impossible calorie count), say so
 plainly instead of pretending it is real.
 ''';
 
-  static const _prompt = '''
+  static const _photoPrompt = '''
 You are a nutrition estimator. Identify every distinct food in the photo.
 Turkish home cooking is common; use Turkish dish names when they apply.
 Estimate the portion actually visible, in grams.
-Respond ONLY with JSON in exactly this shape:
-{"items":[{"name":"","grams":0,"calories_per_100g":0,"protein_per_100g":0,"carbs_per_100g":0,"fat_per_100g":0}]}
 All nutrition values are per 100 grams, not per portion.
-If the photo contains no food, return {"items":[]}.
+If the photo contains no food, return an empty items list.
 ''';
 
-  static const _progressPrompt = '''
-You are a strength and body-composition coach reading a block of training and
-body data. Judge each of the three areas separately - lifting, bodyweight,
-measurements - and say plainly whether each is progressing, stalling or
-regressing, and which numbers say so. Pay attention to lifts that have not
-moved in a long time, and to whether bodyweight direction matches the calorie
-intake shown. Finish with one or two concrete actions.
-If an area has too little data to judge, say that instead of guessing.
-Be direct and quote the actual numbers. No preamble, no headings, no bullet
-points, no disclaimers. Never mention that you are an AI.
-''';
-
-  Future<String> analyseProgress({
-    required String summary,
-    required String apiKey,
-  }) => _chat('$_progressPrompt\n\n$summary', apiKey);
-
-  Future<String> rateDay({
-    required String summary,
-    required String apiKey,
-  }) => _chat('$_ratePrompt\n\n$summary', apiKey);
-
-  Future<String> _chat(String prompt, String apiKey) async {
-    final response = await http.post(
-      Uri.parse(_endpoint),
-      headers: {
-        'Authorization': 'Bearer $apiKey',
-        'Content-Type': 'application/json',
+  static const Map<String, Object?> _itemsSchema = {
+    'type': 'object',
+    'additionalProperties': false,
+    'required': ['items'],
+    'properties': {
+      'items': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'additionalProperties': false,
+          'required': [
+            'name',
+            'grams',
+            'calories_per_100g',
+            'protein_per_100g',
+            'carbs_per_100g',
+            'fat_per_100g',
+          ],
+          'properties': {
+            'name': {'type': 'string'},
+            'grams': {'type': 'number'},
+            'calories_per_100g': {'type': 'number'},
+            'protein_per_100g': {'type': 'number'},
+            'carbs_per_100g': {'type': 'number'},
+            'fat_per_100g': {'type': 'number'},
+          },
+        },
       },
-      body: jsonEncode({
-        'model': _textModel,
-        'messages': [
-          {'role': 'user', 'content': prompt},
-        ],
-      }),
-    );
+    },
+  };
 
-    if (response.statusCode == 401) {
-      throw DeepSeekException('Invalid API key. Check it in Profile.');
-    }
-    if (response.statusCode != 200) {
-      throw DeepSeekException('Request failed (${response.statusCode}).');
-    }
-
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
-    final choices = body['choices'] as List<Object?>?;
-    if (choices == null || choices.isEmpty) {
-      throw DeepSeekException('Empty response from DeepSeek.');
-    }
-    final content = ((choices.first as Map)['message'] as Map)['content'];
-    if (content is! String || content.trim().isEmpty) {
-      throw DeepSeekException('Unexpected response format.');
-    }
-    return content.trim();
-  }
+  Future<String> rateDay({required String summary}) =>
+      _client.complete('$_ratePrompt\n\n$summary');
 
   Future<List<MealItem>> analyse({
     required List<int> imageBytes,
     required String mimeType,
-    required String apiKey,
   }) async {
-    final dataUrl = 'data:$mimeType;base64,${base64Encode(imageBytes)}';
-
-    final response = await http.post(
-      Uri.parse(_endpoint),
-      headers: {
-        'Authorization': 'Bearer $apiKey',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'model': _model,
-        'response_format': {'type': 'json_object'},
-        'messages': [
-          {
-            'role': 'user',
-            'content': [
-              {'type': 'text', 'text': _prompt},
-              {
-                'type': 'image_url',
-                'image_url': {'url': dataUrl, 'detail': 'original'},
-              },
-            ],
-          },
-        ],
-      }),
+    final content = await _client.complete(
+      _photoPrompt,
+      image: AiImage(bytes: imageBytes, mimeType: mimeType),
+      schema: _itemsSchema,
     );
 
-    if (response.statusCode == 401) {
-      throw DeepSeekException('Invalid API key. Check it in Profile.');
+    final Object? parsed;
+    try {
+      parsed = jsonDecode(content);
+    } on FormatException {
+      throw AiException('Could not read the estimate.');
     }
-    if (response.statusCode != 200) {
-      throw DeepSeekException('Request failed (${response.statusCode}).');
-    }
-
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
-    final choices = body['choices'] as List<Object?>?;
-    if (choices == null || choices.isEmpty) {
-      throw DeepSeekException('Empty response from DeepSeek.');
-    }
-    final content = ((choices.first as Map)['message'] as Map)['content'];
-    if (content is! String) {
-      throw DeepSeekException('Unexpected response format.');
-    }
-
-    final parsed = jsonDecode(content);
     if (parsed is! Map || parsed['items'] is! List) {
-      throw DeepSeekException('Could not read the estimate.');
+      throw AiException('Could not read the estimate.');
     }
     return (parsed['items'] as List)
         .whereType<Map>()

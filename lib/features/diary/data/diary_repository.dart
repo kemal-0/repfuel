@@ -1,5 +1,6 @@
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/meal_name.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 
 const unassignedMeal = 'Other';
@@ -154,23 +155,27 @@ class DiaryRepository {
     final order = <String>[];
     final grouped = <String, List<DiaryItem>>{};
 
+    final names = <String, String>{};
+
     for (final item in items) {
-      final key = item.meal?.trim().isNotEmpty == true
+      final name = item.meal?.trim().isNotEmpty == true
           ? item.meal!.trim()
           : unassignedMeal;
+      final key = mealKey(name);
       if (!grouped.containsKey(key)) {
         grouped[key] = [];
+        names[key] = name;
         order.add(key);
       }
       grouped[key]!.add(item);
     }
 
     return [
-      for (final name in order)
+      for (final key in order)
         MealGroup(
-          name: name,
-          items: grouped[name]!,
-          calories: grouped[name]!.fold<double>(
+          name: names[key]!,
+          items: grouped[key]!,
+          calories: grouped[key]!.fold<double>(
             0,
             (sum, item) => sum + item.calories,
           ),
@@ -190,7 +195,7 @@ class DiaryRepository {
     ''',
       [dayKey(day)],
     );
-    return rows.map((row) => (row['meal'] as String).trim()).toList();
+    return uniqueMealNames(rows.map((row) => (row['meal'] as String).trim()));
   }
 
   Future<List<String>> recentMealNames({int limit = 8}) async {
@@ -202,11 +207,11 @@ class DiaryRepository {
       WHERE meal IS NOT NULL AND TRIM(meal) <> ''
       GROUP BY meal
       ORDER BY last_at DESC
-      LIMIT ?
     ''',
-      [limit],
     );
-    return rows.map((row) => (row['meal'] as String).trim()).toList();
+    return uniqueMealNames(
+      rows.map((row) => (row['meal'] as String).trim()),
+    ).take(limit).toList();
   }
 
   Future<DayTotals> totalsForDay(DateTime day) async {

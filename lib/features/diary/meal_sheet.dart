@@ -3,6 +3,7 @@ import 'package:custom_tracker/features/food_search/food_search_page.dart';
 import 'package:custom_tracker/features/photo_meal/photo_meal_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/meal_name.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,9 @@ class _MealSheetState extends State<MealSheet> {
   Future<void> _load() async {
     final groups = await _repository.mealsForDay(widget.date);
     if (!mounted) return;
-    final group = groups.where((g) => g.name == widget.meal).firstOrNull;
+    final group = groups
+        .where((g) => mealKey(g.name) == mealKey(widget.meal))
+        .firstOrNull;
     setState(() {
       _items = group?.items ?? const [];
       _loading = false;

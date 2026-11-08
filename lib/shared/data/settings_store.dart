@@ -1,3 +1,4 @@
+import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,7 +11,8 @@ class SettingsStore {
   static const _kCalorieTarget = 'calorie_target';
   static const _kGoalWeight = 'goal_weight';
   static const _kProteinTarget = 'protein_target';
-  static const _kApiKey = 'deepseek_api_key';
+  static const _kAiProvider = 'ai_provider';
+  static const _kLegacyApiKey = 'deepseek_api_key';
 
   static const _secure = FlutterSecureStorage();
 
@@ -59,14 +61,45 @@ class SettingsStore {
     _bump();
   }
 
-  Future<String?> apiKey() => _secure.read(key: _kApiKey);
+  Future<AiProvider> aiProvider() async {
+    final prefs = await SharedPreferences.getInstance();
+    final name = prefs.getString(_kAiProvider);
+    return AiProvider.values.firstWhere(
+      (provider) => provider.name == name,
+      orElse: () => AiProvider.claude,
+    );
+  }
 
+  Future<void> setAiProvider(AiProvider provider) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kAiProvider, provider.name);
+  }
 
-  Future<void> setApiKey(String? value) async {
-    if (value == null || value.isEmpty) {
-      await _secure.delete(key: _kApiKey);
+  Future<String> aiModel(AiProvider provider) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('ai_model_${provider.name}') ?? provider.defaultModel;
+  }
+
+  Future<void> setAiModel(AiProvider provider, String model) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'ai_model_${provider.name}';
+    if (model.isEmpty || model == provider.defaultModel) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, model);
+    }
+  }
+
+  Future<String?> aiKey(AiProvider provider) =>
+      _secure.read(key: 'ai_key_${provider.name}');
+
+  Future<void> setAiKey(AiProvider provider, String value) async {
+    await _secure.delete(key: _kLegacyApiKey);
+    final key = 'ai_key_${provider.name}';
+    if (value.isEmpty) {
+      await _secure.delete(key: key);
       return;
     }
-    await _secure.write(key: _kApiKey, value: value);
+    await _secure.write(key: key, value: value);
   }
 }
