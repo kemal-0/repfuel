@@ -256,7 +256,7 @@ void main() {
       await tester.tap(find.text('Done set'));
       await settle(tester);
       expect(find.text('Rest'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^(1:00|0:5d)$')), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^(1:00|0:5[0-9])$')), findsOneWidget);
 
       await tester.tap(find.text('Skip rest'));
       await settle(tester);
