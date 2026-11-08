@@ -3,6 +3,7 @@ import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/training/day_edit_page.dart';
 import 'package:custom_tracker/features/training/exercise_history_page.dart';
 import 'package:custom_tracker/features/training/measurements_page.dart';
+import 'package:custom_tracker/features/training/split_import_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:flutter/material.dart';
@@ -194,6 +195,13 @@ class _TrainingPageState extends State<TrainingPage> {
     ).showSnackBar(const SnackBar(content: Text('Split cleared')));
   }
 
+  Future<void> _importSplit() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SplitImportPage()),
+    );
+    await _load();
+  }
+
   Future<void> _editDay(ProgramDay day) async {
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => DayEditPage(day: day)),
@@ -224,8 +232,10 @@ class _TrainingPageState extends State<TrainingPage> {
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'clear') _clearSplit();
+              if (value == 'import') _importSplit();
             },
             itemBuilder: (context) => const [
+              PopupMenuItem(value: 'import', child: Text('Import split')),
               PopupMenuItem(value: 'clear', child: Text('Clear split')),
             ],
           ),
