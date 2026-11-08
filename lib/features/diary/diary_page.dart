@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
+import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/diary/meal_sheet.dart';
 import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
@@ -33,6 +34,7 @@ class _DiaryPageState extends State<DiaryPage> {
   int _proteinTarget = 0;
   GoalMode _mode = GoalMode.maintain;
   int _tolerance = 5;
+  Map<String, double> _micros = const {};
   bool _rating = false;
   bool _loading = true;
   bool _unlocked = false;
@@ -58,6 +60,7 @@ class _DiaryPageState extends State<DiaryPage> {
     final tolerance = stamped?.tolerance ?? await _settings.goalTolerance();
     final meals = await _repository.mealsForDay(_date);
     final totals = await _repository.totalsForDay(_date);
+    final micros = await _repository.microsForDay(_date);
     final week = await _repository.caloriesByDay(
       _date.subtract(const Duration(days: 6)),
       _date,
@@ -72,6 +75,7 @@ class _DiaryPageState extends State<DiaryPage> {
       _meals = meals;
       _totals = totals;
       _week = week;
+      _micros = micros;
       _loading = false;
     });
   }
@@ -252,6 +256,60 @@ class _DiaryPageState extends State<DiaryPage> {
     }
   }
 
+  Future<void> _copy(List<DiaryItem> items) async {
+    final target = await showMonthSheet(context: context, selected: _date);
+    if (target == null) return;
+    final ids = await _repository.copyItems(items, target);
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Copied to ${dayKey(target)}'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            await _repository.removeAll(ids);
+            await _load();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showMicros() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Micronutrients',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'AI estimates, only for foods that have them',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          for (final key in microKeys)
+            if (_micros[key] != null)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(microLabels[key]!.$1),
+                trailing: Text(
+                  '${microLabels[key]!.$2 == 'g' ? _micros[key]!.toStringAsFixed(1) : _micros[key]!.round()} '
+                  '${microLabels[key]!.$2}',
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
   void _toast(String message) => ScaffoldMessenger.of(
     context,
   ).showSnackBar(SnackBar(content: Text(message)));
@@ -268,6 +326,13 @@ class _DiaryPageState extends State<DiaryPage> {
         centerTitle: true,
         backgroundColor: theme.colorScheme.surface,
         actions: [
+          if (_meals.isNotEmpty)
+            IconButton(
+              onPressed: () =>
+                  _copy([for (final meal in _meals) ...meal.items]),
+              icon: const Icon(Icons.copy_all_outlined),
+              tooltip: 'Copy day',
+            ),
           IconButton(
             onPressed: _rating ? null : _rateDay,
             icon: _rating
@@ -336,6 +401,15 @@ class _DiaryPageState extends State<DiaryPage> {
                       ],
                       const SizedBox(height: 8),
                       _MacroRow(totals: _totals),
+                      if (_micros.isNotEmpty)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: _showMicros,
+                          child: const Text('Micronutrients'),
+                        ),
                     ],
                   ),
                 ),
@@ -389,7 +463,9 @@ class _DiaryPageState extends State<DiaryPage> {
                     (meal) => _MealSection(
                       meal: meal,
                       editable: _isEditable,
+                      dayCalories: _totals.calories,
                       onEdit: () => _openMeal(meal.name),
+                      onCopy: () => _copy(meal.items),
                     ),
                   ),
               ],
@@ -402,12 +478,16 @@ class _MealSection extends StatelessWidget {
   const _MealSection({
     required this.meal,
     required this.editable,
+    required this.dayCalories,
     required this.onEdit,
+    required this.onCopy,
   });
 
   final MealGroup meal;
   final bool editable;
+  final double dayCalories;
   final VoidCallback onEdit;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -417,13 +497,23 @@ class _MealSection extends StatelessWidget {
       shape: const Border(),
       collapsedShape: const Border(),
       title: Text(meal.name, style: theme.textTheme.titleMedium),
-      subtitle: Text('${meal.items.length} items'),
+      subtitle: Text(
+        dayCalories > 0
+            ? '${meal.items.length} items  ·  '
+                  '${(meal.calories / dayCalories * 100).round()}% of the day'
+            : '${meal.items.length} items',
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             '${meal.calories.round()} kcal',
             style: theme.textTheme.titleSmall,
+          ),
+          IconButton(
+            icon: const Icon(Icons.content_copy_outlined, size: 20),
+            onPressed: onCopy,
+            tooltip: 'Copy',
           ),
           if (editable)
             IconButton(

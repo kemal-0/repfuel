@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:custom_tracker/shared/day_key.dart';
+
 enum GoalMode {
   cut('Cut'),
   maintain('Maintain'),
@@ -16,6 +18,36 @@ enum GoalMode {
 }
 
 enum GoalResult { hit, near, miss }
+
+int currentStreak(Set<String> days, DateTime today) {
+  var day = DateTime(today.year, today.month, today.day);
+  if (!days.contains(dayKey(day))) {
+    day = DateTime(day.year, day.month, day.day - 1);
+  }
+  var count = 0;
+  while (days.contains(dayKey(day))) {
+    count++;
+    day = DateTime(day.year, day.month, day.day - 1);
+  }
+  return count;
+}
+
+int bestStreak(Set<String> days) {
+  var best = 0;
+  for (final key in days) {
+    final start = DateTime.parse(key);
+    final previous = DateTime(start.year, start.month, start.day - 1);
+    if (days.contains(dayKey(previous))) continue;
+    var length = 0;
+    var day = start;
+    while (days.contains(dayKey(day))) {
+      length++;
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+    best = math.max(best, length);
+  }
+  return best;
+}
 
 class DayGoal {
   const DayGoal({

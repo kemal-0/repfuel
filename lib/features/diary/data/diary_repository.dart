@@ -399,4 +399,58 @@ class DiaryRepository {
     final db = await _source.database;
     return db.delete('entries', where: 'id = ?', whereArgs: [id]);
   }
+
+  Future<List<int>> copyItems(List<DiaryItem> items, DateTime to) async {
+    if (items.isEmpty) return const [];
+    final db = await _source.database;
+    await _stampGoal(db, to);
+    final ids = <int>[];
+    await db.transaction((txn) async {
+      for (final item in items) {
+        final from = item.loggedAt;
+        final at = DateTime(
+          to.year,
+          to.month,
+          to.day,
+          from.hour,
+          from.minute,
+          from.second,
+        );
+        ids.add(await txn.insert('entries', item.toEntry(at: at).toMap()));
+      }
+    });
+    return ids;
+  }
+
+  Future<void> removeAll(List<int> ids) async {
+    final db = await _source.database;
+    await db.transaction((txn) async {
+      for (final id in ids) {
+        await txn.delete('entries', where: 'id = ?', whereArgs: [id]);
+      }
+    });
+  }
+
+  Future<Map<String, GoalResult>> goalResults(
+    DateTime from,
+    DateTime to,
+  ) async {
+    final settings = SettingsStore.instance;
+    final totals = await totalsByDay(from, to);
+    final goals = await goalsBetween(from, to);
+    final fallback = DayGoal(
+      calories: await settings.calorieTarget(),
+      protein: await settings.proteinTarget(),
+      mode: await settings.goalMode(),
+      tolerance: await settings.goalTolerance(),
+    );
+    return {
+      for (final entry in totals.entries)
+        entry.key: evaluateGoal(
+          goals[entry.key] ?? fallback,
+          entry.value.calories,
+          entry.value.protein,
+        ),
+    };
+  }
 }

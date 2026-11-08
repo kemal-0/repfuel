@@ -1,4 +1,5 @@
 import 'package:custom_tracker/app/active_tab.dart';
+import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/training/data/measurements_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
@@ -47,6 +48,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
   DayTotals _totals = DayTotals.empty;
   double? _goalWeight;
   int _daysLogged = 0;
+  int _goalStreak = 0;
+  int _bestGoalStreak = 0;
+  int _logStreak = 0;
 
   List<MeasurementType> _types = const [];
   int? _typeId;
@@ -111,6 +115,11 @@ class _StatisticsPageState extends State<StatisticsPage> {
       to,
     );
     final goal = await _settings.goalWeight();
+    final results = await _diary.goalResults(DateTime(2020), to);
+    final hitDays = {
+      for (final entry in results.entries)
+        if (entry.value == GoalResult.hit) entry.key,
+    };
 
     final types = await _measurements.types();
     final typeId = types.any((type) => type.id == _typeId)
@@ -146,6 +155,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
       _trend = _movingAverage(entries, 7);
       _totals = totals;
       _daysLogged = daysLogged;
+      _goalStreak = currentStreak(hitDays, to);
+      _bestGoalStreak = bestStreak(hitDays);
+      _logStreak = currentStreak(results.keys.toSet(), to);
       _goalWeight = goal;
       _types = types;
       _typeId = typeId;
@@ -315,6 +327,26 @@ class _StatisticsPageState extends State<StatisticsPage> {
                       label: 'Days logged',
                       value: '$_daysLogged',
                       unit: _range.days == null ? '' : 'of ${_range.days}',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _Tile(
+                      label: 'Goal streak',
+                      value: '$_goalStreak',
+                      unit: 'days',
+                    ),
+                    _Tile(
+                      label: 'Best goal streak',
+                      value: '$_bestGoalStreak',
+                      unit: 'days',
+                    ),
+                    _Tile(
+                      label: 'Logging streak',
+                      value: '$_logStreak',
+                      unit: 'days',
                     ),
                   ],
                 ),

@@ -1,7 +1,6 @@
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
-import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:flutter/material.dart';
 
@@ -45,7 +44,6 @@ class _MonthSheet extends StatefulWidget {
 
 class _MonthSheetState extends State<_MonthSheet> {
   static final _repository = DiaryRepository(AppDatabase.instance);
-  static final _settings = SettingsStore.instance;
 
   late DateTime _month = DateTime(widget.selected.year, widget.selected.month);
   Map<String, GoalResult> _results = const {};
@@ -59,25 +57,9 @@ class _MonthSheetState extends State<_MonthSheet> {
   Future<void> _load() async {
     final from = _month;
     final to = DateTime(_month.year, _month.month + 1, 0);
-    final totals = await _repository.totalsByDay(from, to);
-    final goals = await _repository.goalsBetween(from, to);
-    final fallback = DayGoal(
-      calories: await _settings.calorieTarget(),
-      protein: await _settings.proteinTarget(),
-      mode: await _settings.goalMode(),
-      tolerance: await _settings.goalTolerance(),
-    );
+    final results = await _repository.goalResults(from, to);
     if (!mounted) return;
-    setState(() {
-      _results = {
-        for (final entry in totals.entries)
-          entry.key: evaluateGoal(
-            goals[entry.key] ?? fallback,
-            entry.value.calories,
-            entry.value.protein,
-          ),
-      };
-    });
+    setState(() => _results = results);
   }
 
   void _shift(int months) {
