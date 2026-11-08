@@ -1,3 +1,5 @@
+import 'package:custom_tracker/shared/units.dart';
+
 enum ExerciseKind {
   weighted('Weighted', 'Reps', ''),
   bodyweight('Bodyweight', 'Reps', ''),
@@ -18,7 +20,9 @@ enum ExerciseKind {
     _ => 'reps',
   };
 
-  String get chartUnit => usesWeight ? 'kg' : amountUnit;
+  String get chartUnit => usesWeight ? Units.weight.label : amountUnit;
+
+  double display(double value) => usesWeight ? Units.fromKg(value) : value;
 
   static ExerciseKind fromName(String? name) => ExerciseKind.values.firstWhere(
     (kind) => kind.name == name,
@@ -105,7 +109,8 @@ class SessionLog {
         if (!kind.usesWeight) {
           return '${trimNumber(set.amount ?? 0)} ${kind.amountUnit}';
         }
-        final kg = '${trimNumber(set.kg ?? 0)} kg';
+        final kg = '${trimNumber(Units.fromKg(set.kg ?? 0))} '
+            '${Units.weight.label}';
         return set.amount == null ? kg : '$kg × ${trimNumber(set.amount!)}';
       })
       .join(', ');
@@ -122,7 +127,8 @@ String _grouped(double value) {
 }
 
 String formatVolume(ExerciseKind kind, double value) => switch (kind) {
-  ExerciseKind.weighted => '${_grouped(value)} kg',
+  ExerciseKind.weighted =>
+    '${_grouped(Units.fromKg(value))} ${Units.weight.label}',
   ExerciseKind.bodyweight => '${_grouped(value)} reps',
   ExerciseKind.isometric =>
     value < 60

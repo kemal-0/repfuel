@@ -1,6 +1,7 @@
 import 'package:custom_tracker/features/training/data/measurements_repository.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/material.dart';
 
 class MeasurementsPage extends StatefulWidget {
@@ -33,7 +34,9 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
 
   Future<void> _log(MeasurementType type) async {
     final controller = TextEditingController(
-      text: type.latest == null ? '' : type.latest!.toStringAsFixed(1),
+      text: type.latest == null
+          ? ''
+          : Units.fromCm(type.latest!).toStringAsFixed(1),
     );
     final cm = await showDialog<double>(
       context: context,
@@ -43,9 +46,9 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Measurement',
-            suffixText: 'cm',
+            suffixText: Units.length.label,
           ),
         ),
         actions: [
@@ -58,8 +61,9 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
               final value = double.tryParse(
                 controller.text.replaceAll(',', '.'),
               );
-              if (value == null || value <= 0 || value > 400) return;
-              Navigator.of(context).pop(value);
+              if (value == null || value <= 0) return;
+              if (Units.toCm(value) > 400) return;
+              Navigator.of(context).pop(Units.toCm(value));
             },
             child: const Text('Save'),
           ),
@@ -165,7 +169,8 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                         Text(
                           type.latest == null
                               ? '-'
-                              : '${type.latest!.toStringAsFixed(1)} cm',
+                              : '${Units.fromCm(type.latest!).toStringAsFixed(1)} '
+                                    '${Units.length.label}',
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: theme.colorScheme.primary,
                           ),

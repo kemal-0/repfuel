@@ -130,7 +130,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   String _display(double? value) => value == null
       ? 'Nothing logged'
-      : '${trimNumber(value)} ${_kind.chartUnit}';
+      : '${trimNumber(_kind.display(value))} ${_kind.chartUnit}';
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +187,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
                       ),
                       if (change != null)
                         Text(
-                          '${change > 0 ? '+' : ''}${trimNumber(change)} '
+                          '${change > 0 ? '+' : ''}${trimNumber(_kind.display(change))} '
                           '${_kind.chartUnit}',
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: change >= 0
@@ -207,7 +207,10 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
                       points: [
                         for (final session in _sessions)
                           if (session.top(_kind) != null)
-                            ProgressPoint(session.day, session.top(_kind)!),
+                            ProgressPoint(
+                              session.day,
+                              _kind.display(session.top(_kind)!),
+                            ),
                       ],
                       unit: _kind.chartUnit,
                       stepped: _kind.usesWeight,

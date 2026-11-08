@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:custom_tracker/features/training/data/training_repository.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/material.dart';
 
 Future<List<SetLog>?> showLogSessionSheet({
@@ -60,7 +61,7 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
         previous.isEmpty
             ? _Row(null, null)
             : _Row(
-                previous[math.min(i, previous.length - 1)].kg,
+                _fromKg(previous[math.min(i, previous.length - 1)].kg),
                 previous[math.min(i, previous.length - 1)].amount,
               ),
     ];
@@ -75,6 +76,8 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
     super.dispose();
   }
 
+  static double? _fromKg(double? kg) => kg == null ? null : Units.fromKg(kg);
+
   static double? _parse(String text) {
     final value = double.tryParse(text.trim().replaceAll(',', '.'));
     return value == null || value <= 0 ? null : value;
@@ -86,7 +89,7 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
       final kg = _kind.usesWeight ? _parse(row.kg.text) : null;
       final amount = _showAmount ? _parse(row.amount.text) : null;
       if (_kind.usesWeight ? kg == null : amount == null) continue;
-      sets.add(SetLog(kg: kg, amount: amount));
+      sets.add(SetLog(kg: kg == null ? null : Units.toKg(kg), amount: amount));
     }
     if (sets.isEmpty) return;
     Navigator.of(context).pop(sets);
@@ -133,10 +136,10 @@ class _LogSessionSheetState extends State<_LogSessionSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Weight',
-                            suffixText: 'kg',
-                            border: OutlineInputBorder(),
+                            suffixText: Units.weight.label,
+                            border: const OutlineInputBorder(),
                           ),
                         ),
                       ),

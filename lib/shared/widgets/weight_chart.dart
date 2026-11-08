@@ -1,4 +1,5 @@
 import 'package:custom_tracker/shared/models/weight_entry.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/chart_style.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -28,24 +29,25 @@ class WeightChart extends StatelessWidget {
         date.difference(origin).inMinutes / (60 * 24).toDouble();
 
     final rawSpots = [
-      for (final entry in entries) FlSpot(xOf(entry.loggedAt), entry.kg),
+      for (final entry in entries) FlSpot(xOf(entry.loggedAt), Units.fromKg(entry.kg)),
     ];
     final trendSpots = [
       for (var i = 0; i < trend.length; i++)
-        FlSpot(xOf(entries[i].loggedAt), trend[i]),
+        FlSpot(xOf(entries[i].loggedAt), Units.fromKg(trend[i])),
     ];
     final span = rawSpots.last.x;
     final singlePoint = span <= 0;
 
-    var minY = entries.first.kg;
-    var maxY = entries.first.kg;
-    for (final entry in entries) {
-      if (entry.kg < minY) minY = entry.kg;
-      if (entry.kg > maxY) maxY = entry.kg;
+    final goal = goalWeight == null ? null : Units.fromKg(goalWeight!);
+    var minY = rawSpots.first.y;
+    var maxY = rawSpots.first.y;
+    for (final spot in rawSpots) {
+      if (spot.y < minY) minY = spot.y;
+      if (spot.y > maxY) maxY = spot.y;
     }
-    if (goalWeight != null) {
-      if (goalWeight! < minY) minY = goalWeight!;
-      if (goalWeight! > maxY) maxY = goalWeight!;
+    if (goal != null) {
+      if (goal < minY) minY = goal;
+      if (goal > maxY) maxY = goal;
     }
     final scale = niceScale(minY, maxY);
     final dots = colors.primary.withValues(alpha: 0.4);
@@ -68,8 +70,8 @@ class WeightChart extends StatelessWidget {
                     for (final spot in touched)
                       LineTooltipItem(
                         spot.barIndex == 0
-                            ? '${spot.y.toStringAsFixed(1)} kg'
-                            : 'Trend ${spot.y.toStringAsFixed(1)} kg',
+                            ? '${spot.y.toStringAsFixed(1)} ${Units.weight.label}'
+                            : 'Trend ${spot.y.toStringAsFixed(1)} ${Units.weight.label}',
                         theme.textTheme.bodySmall ?? const TextStyle(),
                       ),
                   ],
@@ -104,12 +106,12 @@ class WeightChart extends StatelessWidget {
                   dotData: const FlDotData(show: false),
                 ),
               ],
-              extraLinesData: goalWeight == null
+              extraLinesData: goal == null
                   ? const ExtraLinesData()
                   : ExtraLinesData(
                       horizontalLines: [
                         HorizontalLine(
-                          y: goalWeight!,
+                          y: goal,
                           color: colors.tertiary,
                           strokeWidth: 1.5,
                           dashArray: const [6, 4],
@@ -125,7 +127,7 @@ class WeightChart extends StatelessWidget {
           children: [
             ChartLegendItem(color: dots, label: 'Weigh-in', dot: true),
             ChartLegendItem(color: colors.primary, label: '7-day average'),
-            if (goalWeight != null)
+            if (goal != null)
               ChartLegendItem(
                 color: colors.tertiary,
                 label: 'Goal',

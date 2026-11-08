@@ -346,7 +346,7 @@ class _TrainingPageState extends State<TrainingPage> {
               trailing: Text(
                 exercise.current == null
                     ? 'log'
-                    : '${trimNumber(exercise.current!)} '
+                    : '${trimNumber(exercise.kind.display(exercise.current!))} '
                           '${exercise.kind.chartUnit}',
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: exercise.current == null

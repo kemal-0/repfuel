@@ -3,6 +3,7 @@ import 'package:custom_tracker/features/profile/foods_page.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -65,7 +66,9 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       _targetController.text = target.toString();
       _proteinController.text = protein > 0 ? protein.toString() : '';
-      _goalController.text = goal?.toStringAsFixed(1) ?? '';
+      _goalController.text = goal == null
+          ? ''
+          : Units.fromKg(goal).toStringAsFixed(1);
       _volumeTracking = volumeTracking;
       _provider = provider;
       _aiKeys = keys;
@@ -73,6 +76,20 @@ class _ProfilePageState extends State<ProfilePage> {
       _keyController.text = keys[provider]!;
       _modelController.text = models[provider]!;
       _loading = false;
+    });
+  }
+
+  Future<void> _changeWeightUnit(WeightUnit unit) async {
+    final shown = double.tryParse(
+      _goalController.text.trim().replaceAll(',', '.'),
+    );
+    final kg = shown == null ? null : Units.toKg(shown);
+    await _settings.setWeightUnit(unit);
+    if (!mounted) return;
+    setState(() {
+      if (kg != null) {
+        _goalController.text = Units.fromKg(kg).toStringAsFixed(1);
+      }
     });
   }
 
@@ -102,9 +119,8 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     final goalText = _goalController.text.trim().replaceAll(',', '.');
-    await _settings.setGoalWeight(
-      goalText.isEmpty ? null : double.tryParse(goalText),
-    );
+    final goal = goalText.isEmpty ? null : double.tryParse(goalText);
+    await _settings.setGoalWeight(goal == null ? null : Units.toKg(goal));
 
     _stashProvider();
     await _settings.setAiProvider(_provider);
@@ -278,16 +294,50 @@ class _ProfilePageState extends State<ProfilePage> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Goal weight (optional)',
-                    suffixText: 'kg',
-                    border: OutlineInputBorder(),
+                    suffixText: Units.weight.label,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: _save, child: const Text('Save')),
                 const SizedBox(height: 32),
                 const AppearanceSection(),
+                const SizedBox(height: 24),
+                Text('Units', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SegmentedButton<WeightUnit>(
+                        segments: [
+                          for (final unit in WeightUnit.values)
+                            ButtonSegment(value: unit, label: Text(unit.label)),
+                        ],
+                        selected: {Units.weight},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (selection) =>
+                            _changeWeightUnit(selection.first),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SegmentedButton<LengthUnit>(
+                        segments: [
+                          for (final unit in LengthUnit.values)
+                            ButtonSegment(value: unit, label: Text(unit.label)),
+                        ],
+                        selected: {Units.length},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (selection) async {
+                          await _settings.setLengthUnit(selection.first);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 24),
                 Text('Training', style: theme.textTheme.titleMedium),
                 SwitchListTile(

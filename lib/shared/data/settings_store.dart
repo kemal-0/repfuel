@@ -1,4 +1,5 @@
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,8 @@ class SettingsStore {
   static const _kGoalWeight = 'goal_weight';
   static const _kProteinTarget = 'protein_target';
   static const _kVolumeTracking = 'volume_tracking';
+  static const _kWeightUnit = 'weight_unit';
+  static const _kLengthUnit = 'length_unit';
   static const _kAiProvider = 'ai_provider';
   static const _kLegacyApiKey = 'deepseek_api_key';
 
@@ -59,6 +62,32 @@ class SettingsStore {
     } else {
       await prefs.setDouble(_kGoalWeight, value);
     }
+    _bump();
+  }
+
+  Future<void> loadUnits() async {
+    final prefs = await SharedPreferences.getInstance();
+    Units.weight = WeightUnit.values.firstWhere(
+      (unit) => unit.name == prefs.getString(_kWeightUnit),
+      orElse: () => WeightUnit.kg,
+    );
+    Units.length = LengthUnit.values.firstWhere(
+      (unit) => unit.name == prefs.getString(_kLengthUnit),
+      orElse: () => LengthUnit.cm,
+    );
+  }
+
+  Future<void> setWeightUnit(WeightUnit unit) async {
+    Units.weight = unit;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kWeightUnit, unit.name);
+    _bump();
+  }
+
+  Future<void> setLengthUnit(LengthUnit unit) async {
+    Units.length = unit;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLengthUnit, unit.name);
     _bump();
   }
 

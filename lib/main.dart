@@ -1,5 +1,6 @@
 import 'package:custom_tracker/app/app.dart';
 import 'package:custom_tracker/app/theme_controller.dart';
+import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:flutter/material.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
 
@@ -11,5 +12,6 @@ Future<void> main() async {
   );
   OpenFoodAPIConfiguration.globalLanguages = [OpenFoodFactsLanguage.ENGLISH];
   await ThemeController.instance.load();
+  await SettingsStore.instance.loadUnits();
   runApp(const App());
 }

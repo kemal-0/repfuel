@@ -7,6 +7,7 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/macro_split.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
 import 'package:custom_tracker/shared/widgets/search_picker.dart';
@@ -118,7 +119,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
     final typeSeries = typeId == null
         ? <ProgressPoint>[]
         : (await _measurements.history(typeId, from: from))
-              .map((point) => ProgressPoint(point.day, point.cm))
+              .map((point) => ProgressPoint(point.day, Units.fromCm(point.cm)))
               .toList();
 
     final exercises = await _training.catalog();
@@ -129,7 +130,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
       if (exercise != null)
         for (final session in await _training.sessions(exercise.id, from: from))
           if (session.top(exercise.kind) != null)
-            ProgressPoint(session.day, session.top(exercise.kind)!),
+            ProgressPoint(
+              session.day,
+              exercise.kind.display(session.top(exercise.kind)!),
+            ),
     ];
     final volumeOn = await _settings.volumeTracking();
     final volume = volumeOn
@@ -195,7 +199,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
     final latest = await _weights.latest();
     if (!mounted) return;
     final controller = TextEditingController(
-      text: latest?.kg.toStringAsFixed(1) ?? '',
+      text: latest == null ? '' : Units.fromKg(latest.kg).toStringAsFixed(1),
     );
     final kg = await showDialog<double>(
       context: context,
@@ -205,7 +209,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
           controller: controller,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Weight', suffixText: 'kg'),
+          decoration: InputDecoration(
+            labelText: 'Weight',
+            suffixText: Units.weight.label,
+          ),
         ),
         actions: [
           TextButton(
@@ -217,8 +224,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
               final value = double.tryParse(
                 controller.text.replaceAll(',', '.'),
               );
-              if (value == null || value <= 0 || value > 500) return;
-              Navigator.of(context).pop(value);
+              if (value == null || value <= 0) return;
+              if (Units.toKg(value) > 500) return;
+              Navigator.of(context).pop(Units.toKg(value));
             },
             child: const Text('Save'),
           ),
@@ -300,8 +308,8 @@ class _StatisticsPageState extends State<StatisticsPage> {
                       value: weekly == null
                           ? '—'
                           : '${weekly > 0 ? '+' : ''}'
-                                '${weekly.toStringAsFixed(2)}',
-                      unit: weekly == null ? '' : 'kg',
+                                '${Units.fromKg(weekly).toStringAsFixed(2)}',
+                      unit: weekly == null ? '' : Units.weight.label,
                     ),
                     _Tile(
                       label: 'Days logged',
@@ -345,7 +353,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   height: 180,
                   child: ProgressChart(
                     points: _typeSeries,
-                    unit: 'cm',
+                    unit: Units.length.label,
                     emptyLabel: 'No measurements in this range',
                   ),
                 ),
@@ -376,7 +384,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   height: 180,
                   child: ProgressChart(
                     points: _liftSeries,
-                    unit: _selectedExercise?.kind.chartUnit ?? 'kg',
+                    unit: _selectedExercise?.kind.chartUnit ?? Units.weight.label,
                     stepped: _selectedExercise?.kind.usesWeight ?? true,
                     extendToToday: _selectedExercise?.kind.usesWeight ?? true,
                     emptyLabel: _exercises.isEmpty
