@@ -1,25 +1,46 @@
 import 'package:custom_tracker/app/shell.dart';
+import 'package:custom_tracker/app/theme_controller.dart';
 import 'package:flutter/material.dart';
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key});
 
-  static const _seed = Colors.lightBlue;
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> with WidgetsBindingObserver {
+  static final _themes = ThemeController.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _themes.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Calory Tracker',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: _seed)),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _seed,
-          brightness: Brightness.dark,
-        ),
+    return ListenableBuilder(
+      listenable: _themes,
+      builder: (context, _) => MaterialApp(
+        title: 'Calory Tracker',
+        debugShowCheckedModeBanner: false,
+        theme: _themes.palette.theme(Brightness.light),
+        darkTheme: _themes.palette.theme(Brightness.dark),
+        themeMode: _themes.themeMode,
+        home: const AppShell(),
       ),
-      themeMode: ThemeMode.system,
-      home: const AppShell(),
     );
   }
 }
