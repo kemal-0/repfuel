@@ -1,6 +1,5 @@
 import 'package:custom_tracker/app/active_tab.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
-import 'package:custom_tracker/features/photo_meal/data/deepseek_api.dart';
 import 'package:custom_tracker/features/training/data/measurements_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/weight/data/weight_repository.dart';
@@ -56,7 +55,6 @@ class _StatisticsPageState extends State<StatisticsPage> {
   List<ProgressPoint> _liftSeries = const [];
 
   bool _loading = true;
-  bool _analysing = false;
 
   void _onTabChanged() {
     if (activeTab.value == statisticsTab) _load();
@@ -169,157 +167,6 @@ class _StatisticsPageState extends State<StatisticsPage> {
     return 'On track for ${dayKey(date)}';
   }
 
-  static String _trim(double value) => value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toStringAsFixed(1);
-
-  Future<String> _progressSummary() async {
-    final from = _from;
-    final today = dayStart(DateTime.now());
-    final calorieTarget = await _settings.calorieTarget();
-    final proteinTarget = await _settings.proteinTarget();
-
-    final buffer = StringBuffer()
-      ..writeln('Period: ${_range.label == 'All' ? 'all time' : 'last ${_range.days} days'}');
-
-    if (_daysLogged > 0) {
-      buffer.writeln(
-        'Calories: ${(_totals.calories / _daysLogged).round()} kcal/day '
-        'averaged over $_daysLogged logged days (target $calorieTarget)',
-      );
-      buffer.writeln(
-        'Protein: ${(_totals.protein / _daysLogged).round()} g/day'
-        '${proteinTarget > 0 ? ' (target $proteinTarget g)' : ''}',
-      );
-    } else {
-      buffer.writeln('Calories: nothing logged in this period');
-    }
-
-    if (_entries.length >= 2) {
-      final days = _entries.last.loggedAt
-          .difference(_entries.first.loggedAt)
-          .inDays;
-      final change = _entries.last.kg - _entries.first.kg;
-      final weekly = days > 0 ? change / days * 7 : 0.0;
-      buffer.writeln(
-        'Bodyweight: ${_trim(_entries.first.kg)} -> '
-        '${_trim(_entries.last.kg)} kg over $days days '
-        '(${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)} kg, '
-        '${weekly >= 0 ? '+' : ''}${weekly.toStringAsFixed(2)} kg/week, '
-        '${_entries.length} weigh-ins)',
-      );
-    } else {
-      buffer.writeln('Bodyweight: not enough weigh-ins in this period');
-    }
-
-    buffer.writeln();
-    buffer.writeln('Lifts:');
-    final exercises = await _training.allExercises();
-    if (exercises.isEmpty) {
-      buffer.writeln('- no exercises in the program');
-    }
-    for (final exercise in exercises) {
-      final all = await _training.history(exercise.id);
-      if (all.isEmpty) {
-        buffer.writeln('- ${exercise.name} ${exercise.scheme}: never logged');
-        continue;
-      }
-      final inRange = from == null
-          ? all
-          : all.where((point) => !point.day.isBefore(from)).toList();
-      final stale = today.difference(dayStart(all.last.day)).inDays;
-      if (inRange.length >= 2) {
-        final change = inRange.last.kg - inRange.first.kg;
-        buffer.writeln(
-          '- ${exercise.name} ${exercise.scheme}: '
-          '${_trim(inRange.first.kg)} -> ${_trim(inRange.last.kg)} kg '
-          '(${change >= 0 ? '+' : ''}${_trim(change)}), '
-          'last changed $stale days ago',
-        );
-      } else {
-        buffer.writeln(
-          '- ${exercise.name} ${exercise.scheme}: '
-          '${_trim(all.last.kg)} kg unchanged for $stale days',
-        );
-      }
-    }
-
-    buffer.writeln();
-    buffer.writeln('Measurements:');
-    if (_types.isEmpty) buffer.writeln('- none defined');
-    for (final type in _types) {
-      final points = await _measurements.history(type.id, from: from);
-      if (points.length >= 2) {
-        final change = points.last.cm - points.first.cm;
-        buffer.writeln(
-          '- ${type.name}: ${points.first.cm.toStringAsFixed(1)} -> '
-          '${points.last.cm.toStringAsFixed(1)} cm '
-          '(${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)})',
-        );
-      } else if (points.length == 1) {
-        buffer.writeln(
-          '- ${type.name}: single reading '
-          '${points.first.cm.toStringAsFixed(1)} cm, no trend yet',
-        );
-      } else {
-        buffer.writeln('- ${type.name}: no data in this period');
-      }
-    }
-
-    return buffer.toString();
-  }
-
-  Future<void> _analyse() async {
-    final key = await _settings.apiKey();
-    if (!mounted) return;
-    if (key == null || key.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Add your DeepSeek API key in Profile first.'),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _analysing = true);
-    try {
-      final summary = await _progressSummary();
-      final verdict = await const DeepSeekApi().analyseProgress(
-        summary: summary,
-        apiKey: key,
-      );
-      if (!mounted) return;
-      setState(() => _analysing = false);
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('Progress · ${_range.label}'),
-          content: SingleChildScrollView(child: Text(verdict)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      );
-    } on DeepSeekException catch (e) {
-      if (!mounted) return;
-      setState(() => _analysing = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _analysing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not reach DeepSeek. Check your connection.'),
-        ),
-      );
-    }
-  }
-
   Future<void> _logWeight() async {
     final latest = await _weights.latest();
     if (!mounted) return;
@@ -370,19 +217,6 @@ class _StatisticsPageState extends State<StatisticsPage> {
         title: const Text('Statistics'),
         centerTitle: true,
         backgroundColor: theme.colorScheme.surface,
-        actions: [
-          IconButton(
-            onPressed: _analysing ? null : _analyse,
-            tooltip: 'Analyse progress',
-            icon: _analysing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.auto_awesome_outlined),
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _logWeight,
