@@ -1,4 +1,5 @@
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/meal_name.dart';
 
 class FoodEntry {
   const FoodEntry({
@@ -63,7 +64,7 @@ class FoodEntry {
 
   Map<String, Object?> toMap() => {
         'food_id': foodId,
-        'meal': meal,
+        'meal': meal == null ? null : normalizeMealName(meal!),
         'grams': grams,
         'logged_at': loggedAt.millisecondsSinceEpoch,
         'day': dayKey(loggedAt),

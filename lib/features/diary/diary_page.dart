@@ -92,7 +92,7 @@ class _DiaryPageState extends State<DiaryPage> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => MealSheet(date: _date, meal: meal),
+        builder: (_) => MealSheet(date: _date, meal: displayMealName(meal)),
       ),
     );
     if (!mounted) return;

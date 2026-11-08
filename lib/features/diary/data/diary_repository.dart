@@ -164,7 +164,7 @@ class DiaryRepository {
       final key = mealKey(name);
       if (!grouped.containsKey(key)) {
         grouped[key] = [];
-        names[key] = name;
+        names[key] = displayMealName(name);
         order.add(key);
       }
       grouped[key]!.add(item);

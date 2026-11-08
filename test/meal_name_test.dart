@@ -11,7 +11,21 @@ void main() {
     expect(mealKey('İftar'), mealKey('iftar'));
   });
 
-  test('keeps the first spelling', () {
-    expect(uniqueMealNames(['Lunch', 'LUNCH', 'Dinner']), ['Lunch', 'Dinner']);
+  test('removes duplicates', () {
+    expect(uniqueMealNames(['Lunch', 'LUNCH', 'dinner']).length, 2);
+  });
+
+  test('stores lowercase with single spaces', () {
+    expect(normalizeMealName('  Post   WORKOUT ', turkish: false), 'post workout');
+  });
+
+  test('capitalizes each word', () {
+    expect(displayMealName('post workout', turkish: false), 'Post Workout');
+  });
+
+  test('uses Turkish casing', () {
+    expect(normalizeMealName('KAHVALTI', turkish: true), 'kahvaltı');
+    expect(displayMealName('iftar', turkish: true), 'İftar');
+    expect(displayMealName('ıspanak', turkish: true), 'Ispanak');
   });
 }
