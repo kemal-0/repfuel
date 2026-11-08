@@ -1,9 +1,18 @@
+import 'package:custom_tracker/features/diary/data/day_goal.dart';
+import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/meal_name.dart';
+import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
+import 'package:sqflite/sqflite.dart';
 
 const unassignedMeal = 'Other';
+
+String _trimAmount(double value) => value == value.roundToDouble()
+    ? value.round().toString()
+    : value.toStringAsFixed(1);
 
 class DiaryItem {
   const DiaryItem({
@@ -15,13 +24,13 @@ class DiaryItem {
     required this.grams,
     required this.calories,
     required this.loggedAt,
-    required this.isAdHoc,
     required this.isCustom,
-    this.adHocName,
-    this.adHocCaloriesPer100g,
-    this.adHocProteinPer100g,
-    this.adHocCarbsPer100g,
-    this.adHocFatPer100g,
+    required this.isText,
+    required this.basis,
+    required this.per100,
+    this.micros,
+    this.enteredAmount,
+    this.enteredUnit,
   });
 
   final int entryId;
@@ -32,13 +41,50 @@ class DiaryItem {
   final double grams;
   final double calories;
   final DateTime loggedAt;
-  final bool isAdHoc;
   final bool isCustom;
-  final String? adHocName;
-  final double? adHocCaloriesPer100g;
-  final double? adHocProteinPer100g;
-  final double? adHocCarbsPer100g;
-  final double? adHocFatPer100g;
+  final bool isText;
+  final FoodBasis basis;
+  final Per100 per100;
+  final Map<String, double>? micros;
+  final double? enteredAmount;
+  final AmountUnit? enteredUnit;
+
+  String get amountLabel {
+    final base = '${grams.round()} ${basis.label}';
+    if (enteredUnit == null ||
+        enteredAmount == null ||
+        enteredUnit == AmountUnit.grams ||
+        enteredUnit == AmountUnit.millilitres) {
+      return base;
+    }
+    return '${_trimAmount(enteredAmount!)} ${enteredUnit!.label} · $base';
+  }
+
+  String get detail => isText
+      ? 'Quick entry'
+      : [
+          amountLabel,
+          if (isCustom) 'My food' else ?brand,
+        ].join(' · ');
+
+  FoodEntry toEntry({DateTime? at, String? inMeal}) => FoodEntry(
+    foodId: foodId,
+    meal: inMeal ?? meal,
+    grams: grams,
+    loggedAt: at ?? loggedAt,
+    name: name,
+    brand: brand,
+    isCustom: isCustom,
+    isText: isText,
+    basis: basis,
+    caloriesPer100g: per100.calories,
+    proteinPer100g: per100.protein,
+    carbsPer100g: per100.carbs,
+    fatPer100g: per100.fat,
+    micros: micros,
+    enteredAmount: enteredAmount,
+    enteredUnit: enteredUnit,
+  );
 }
 
 class MealGroup {
@@ -75,22 +121,77 @@ class DiaryRepository {
   final AppDatabase _source;
 
   static const _nutrition = '''
-    e.grams * COALESCE(f.calories_per_100g, e.ad_hoc_calories_per_100g, 0) / 100.0 AS calories,
-    e.grams * COALESCE(f.protein_per_100g, e.ad_hoc_protein_per_100g, 0) / 100.0 AS protein,
-    e.grams * COALESCE(f.carbs_per_100g, e.ad_hoc_carbs_per_100g, 0) / 100.0 AS carbs,
-    e.grams * COALESCE(f.fat_per_100g, e.ad_hoc_fat_per_100g, 0) / 100.0 AS fat
+    grams * calories_per_100g / 100.0 AS calories,
+    grams * protein_per_100g / 100.0 AS protein,
+    grams * carbs_per_100g / 100.0 AS carbs,
+    grams * fat_per_100g / 100.0 AS fat
   ''';
 
   Future<int> add(FoodEntry entry) async {
     final db = await _source.database;
+    await _stampGoal(db, entry.loggedAt);
     return db.insert('entries', entry.toMap());
   }
 
-  Future<int> updateGrams(int entryId, double grams) async {
+  Future<void> addAll(List<FoodEntry> entries) async {
+    if (entries.isEmpty) return;
+    final db = await _source.database;
+    await _stampGoal(db, entries.first.loggedAt);
+    await db.transaction((txn) async {
+      for (final entry in entries) {
+        await txn.insert('entries', entry.toMap());
+      }
+    });
+  }
+
+  Future<void> _stampGoal(Database db, DateTime day) async {
+    final settings = SettingsStore.instance;
+    await db.insert('day_goals', {
+      'day': dayKey(day),
+      'calorie_target': await settings.calorieTarget(),
+      'protein_target': await settings.proteinTarget(),
+      'mode': (await settings.goalMode()).name,
+      'tolerance': await settings.goalTolerance(),
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<int> updateAmount(
+    int entryId, {
+    required double grams,
+    double? enteredAmount,
+    AmountUnit? enteredUnit,
+  }) async {
     final db = await _source.database;
     return db.update(
       'entries',
-      {'grams': grams},
+      {
+        'grams': grams,
+        'entered_amount': enteredAmount,
+        'entered_unit': enteredUnit?.name,
+      },
+      where: 'id = ?',
+      whereArgs: [entryId],
+    );
+  }
+
+  Future<int> updateText(
+    int entryId, {
+    required String name,
+    required double calories,
+    required double protein,
+    required double carbs,
+    required double fat,
+  }) async {
+    final db = await _source.database;
+    return db.update(
+      'entries',
+      {
+        'name': name,
+        'calories_per_100g': calories,
+        'protein_per_100g': protein,
+        'carbs_per_100g': carbs,
+        'fat_per_100g': fat,
+      },
       where: 'id = ?',
       whereArgs: [entryId],
     );
@@ -100,32 +201,17 @@ class DiaryRepository {
     final db = await _source.database;
     final rows = await db.rawQuery(
       '''
-      SELECT e.id AS entry_id,
-             e.food_id AS food_id,
-             COALESCE(f.name, e.ad_hoc_name, 'Unknown') AS name,
-             f.brand AS brand,
-             e.meal AS meal,
-             e.grams AS grams,
-             e.logged_at AS logged_at,
-             e.ad_hoc_name AS ad_hoc_name,
-             e.ad_hoc_calories_per_100g AS ad_hoc_calories_per_100g,
-             e.ad_hoc_protein_per_100g AS ad_hoc_protein_per_100g,
-             e.ad_hoc_carbs_per_100g AS ad_hoc_carbs_per_100g,
-             e.ad_hoc_fat_per_100g AS ad_hoc_fat_per_100g,
-             e.food_id IS NULL AS is_ad_hoc,
-             COALESCE(f.source, 'off') AS source,
-             $_nutrition
-      FROM entries e
-      LEFT JOIN foods f ON f.id = e.food_id
-      WHERE e.day = ?
-      ORDER BY e.logged_at ASC, e.id ASC
+      SELECT *, grams * calories_per_100g / 100.0 AS calories
+      FROM entries
+      WHERE day = ?
+      ORDER BY logged_at ASC, id ASC
     ''',
       [dayKey(day)],
     );
     return rows
         .map(
           (row) => DiaryItem(
-            entryId: row['entry_id'] as int,
+            entryId: row['id'] as int,
             foodId: row['food_id'] as int?,
             name: row['name'] as String,
             brand: row['brand'] as String?,
@@ -135,16 +221,18 @@ class DiaryRepository {
             loggedAt: DateTime.fromMillisecondsSinceEpoch(
               row['logged_at'] as int,
             ),
-            isAdHoc: (row['is_ad_hoc'] as int) == 1,
-            isCustom: row['source'] == 'user',
-            adHocName: row['ad_hoc_name'] as String?,
-            adHocCaloriesPer100g:
-                (row['ad_hoc_calories_per_100g'] as num?)?.toDouble(),
-            adHocProteinPer100g:
-                (row['ad_hoc_protein_per_100g'] as num?)?.toDouble(),
-            adHocCarbsPer100g:
-                (row['ad_hoc_carbs_per_100g'] as num?)?.toDouble(),
-            adHocFatPer100g: (row['ad_hoc_fat_per_100g'] as num?)?.toDouble(),
+            isCustom: row['is_custom'] == 1,
+            isText: row['is_text'] == 1,
+            basis: FoodBasis.parse(row['basis']),
+            per100: Per100(
+              calories: (row['calories_per_100g'] as num).toDouble(),
+              protein: (row['protein_per_100g'] as num).toDouble(),
+              carbs: (row['carbs_per_100g'] as num).toDouble(),
+              fat: (row['fat_per_100g'] as num).toDouble(),
+            ),
+            micros: decodeMicros(row['micros']),
+            enteredAmount: (row['entered_amount'] as num?)?.toDouble(),
+            enteredUnit: AmountUnit.parse(row['entered_unit']),
           ),
         )
         .toList();
@@ -154,7 +242,6 @@ class DiaryRepository {
     final items = await itemsForDay(day);
     final order = <String>[];
     final grouped = <String, List<DiaryItem>>{};
-
     final names = <String, String>{};
 
     for (final item in items) {
@@ -181,6 +268,17 @@ class DiaryRepository {
           ),
         ),
     ];
+  }
+
+  Future<Map<String, double>> microsForDay(DateTime day) async {
+    final items = await itemsForDay(day);
+    final totals = <String, double>{};
+    for (final item in items) {
+      item.micros?.forEach((key, value) {
+        totals[key] = (totals[key] ?? 0) + value * item.grams / 100;
+      });
+    }
+    return totals;
   }
 
   Future<List<String>> mealNamesForDay(DateTime day) async {
@@ -214,48 +312,28 @@ class DiaryRepository {
     ).take(limit).toList();
   }
 
-  Future<DayTotals> totalsForDay(DateTime day) async {
-    final db = await _source.database;
-    final rows = await db.rawQuery(
-      '''
-      SELECT SUM(calories) AS calories, SUM(protein) AS protein,
-             SUM(carbs) AS carbs, SUM(fat) AS fat
-      FROM (
-        SELECT $_nutrition
-        FROM entries e
-        LEFT JOIN foods f ON f.id = e.food_id
-        WHERE e.day = ?
-      )
-    ''',
-      [dayKey(day)],
-    );
-    final row = rows.first;
-    return DayTotals(
-      calories: (row['calories'] as num?)?.toDouble() ?? 0,
-      protein: (row['protein'] as num?)?.toDouble() ?? 0,
-      carbs: (row['carbs'] as num?)?.toDouble() ?? 0,
-      fat: (row['fat'] as num?)?.toDouble() ?? 0,
-    );
-  }
+  Future<DayTotals> totalsForDay(DateTime day) => totalsBetween(day, day);
 
   Future<Map<String, double>> caloriesByDay(DateTime from, DateTime to) async {
+    final totals = await totalsByDay(from, to);
+    return {for (final e in totals.entries) e.key: e.value.calories};
+  }
+
+  Future<Map<String, DayTotals>> totalsByDay(
+    DateTime from,
+    DateTime to,
+  ) async {
     final db = await _source.database;
     final rows = await db.rawQuery(
       '''
-      SELECT day, SUM(calories) AS calories FROM (
-        SELECT e.day AS day, $_nutrition
-        FROM entries e
-        LEFT JOIN foods f ON f.id = e.food_id
-        WHERE e.day BETWEEN ? AND ?
-      )
+      SELECT day, SUM(calories) AS calories, SUM(protein) AS protein,
+             SUM(carbs) AS carbs, SUM(fat) AS fat
+      FROM (SELECT day, $_nutrition FROM entries WHERE day BETWEEN ? AND ?)
       GROUP BY day
     ''',
       [dayKey(from), dayKey(to)],
     );
-    return {
-      for (final row in rows)
-        row['day'] as String: (row['calories'] as num?)?.toDouble() ?? 0,
-    };
+    return {for (final row in rows) row['day'] as String: _totals(row)};
   }
 
   Future<DayTotals> totalsBetween(DateTime from, DateTime to) async {
@@ -264,22 +342,36 @@ class DiaryRepository {
       '''
       SELECT SUM(calories) AS calories, SUM(protein) AS protein,
              SUM(carbs) AS carbs, SUM(fat) AS fat
-      FROM (
-        SELECT $_nutrition
-        FROM entries e
-        LEFT JOIN foods f ON f.id = e.food_id
-        WHERE e.day BETWEEN ? AND ?
-      )
+      FROM (SELECT $_nutrition FROM entries WHERE day BETWEEN ? AND ?)
     ''',
       [dayKey(from), dayKey(to)],
     );
-    final row = rows.first;
-    return DayTotals(
-      calories: (row['calories'] as num?)?.toDouble() ?? 0,
-      protein: (row['protein'] as num?)?.toDouble() ?? 0,
-      carbs: (row['carbs'] as num?)?.toDouble() ?? 0,
-      fat: (row['fat'] as num?)?.toDouble() ?? 0,
+    return _totals(rows.first);
+  }
+
+  static DayTotals _totals(Map<String, Object?> row) => DayTotals(
+    calories: (row['calories'] as num?)?.toDouble() ?? 0,
+    protein: (row['protein'] as num?)?.toDouble() ?? 0,
+    carbs: (row['carbs'] as num?)?.toDouble() ?? 0,
+    fat: (row['fat'] as num?)?.toDouble() ?? 0,
+  );
+
+  Future<Map<String, DayGoal>> goalsBetween(DateTime from, DateTime to) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'day_goals',
+      where: 'day BETWEEN ? AND ?',
+      whereArgs: [dayKey(from), dayKey(to)],
     );
+    return {
+      for (final row in rows)
+        row['day'] as String: DayGoal(
+          calories: row['calorie_target'] as int,
+          protein: row['protein_target'] as int,
+          mode: GoalMode.parse(row['mode']),
+          tolerance: row['tolerance'] as int,
+        ),
+    };
   }
 
   Future<int> daysLoggedBetween(DateTime from, DateTime to) async {

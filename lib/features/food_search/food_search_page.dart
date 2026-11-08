@@ -8,6 +8,7 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/net.dart';
 import 'package:custom_tracker/shared/nutrition_limits.dart';
+import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -349,15 +350,7 @@ class _FoodTile extends StatelessWidget {
     final label = food.source.label;
 
     return ListTile(
-      leading: food.imageUrl == null
-          ? Icon(food.isCustom ? Icons.edit_note : Icons.fastfood)
-          : Image.network(
-              food.imageUrl!,
-              width: 40,
-              height: 40,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(Icons.fastfood),
-            ),
+      leading: FoodThumb(food: food),
       title: Row(
         children: [
           Flexible(child: Text(food.name, overflow: TextOverflow.ellipsis)),
@@ -381,7 +374,7 @@ class _FoodTile extends StatelessWidget {
       ),
       subtitle: Text(
         '${food.brand ?? 'No brand'} · '
-        '${food.caloriesPer100g.round()} kcal / 100 g',
+        '${food.caloriesPer100g.round()} kcal / 100 ${food.basis.label}',
       ),
       onTap: () => onTap(food),
     );

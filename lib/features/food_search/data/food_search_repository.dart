@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/models/food.dart';
+import 'package:custom_tracker/shared/name_key.dart';
+import 'package:http/http.dart' as http;
 
 class FoodSearchRepository {
   const FoodSearchRepository(this._api, this._source);
@@ -14,12 +19,14 @@ class FoodSearchRepository {
 
     final remote = await _api.byBarcode(barcode);
     if (remote == null) return null;
-    return cache(remote);
+    final stored = await cache(remote);
+    unawaited(_downloadImage(stored));
+    return stored;
   }
 
   Future<List<Food>> searchLocal(String terms) async {
     final db = await _source.database;
-    final needle = terms.trim().toLowerCase();
+    final needle = nameKey(terms);
     if (needle.isEmpty) return const [];
 
     final rows = await db.query('foods', orderBy: 'source DESC, name ASC');
@@ -27,8 +34,8 @@ class FoodSearchRepository {
         .map(Food.fromMap)
         .where(
           (food) =>
-              food.name.toLowerCase().contains(needle) ||
-              (food.brand?.toLowerCase().contains(needle) ?? false),
+              nameKey(food.name).contains(needle) ||
+              nameKey(food.brand ?? '').contains(needle),
         )
         .toList();
   }
@@ -87,6 +94,15 @@ class FoodSearchRepository {
 
   Future<void> deleteFood(int foodId) async {
     final db = await _source.database;
+    final rows = await db.query(
+      'foods',
+      columns: ['image_path'],
+      where: 'id = ?',
+      whereArgs: [foodId],
+    );
+    if (rows.isNotEmpty) {
+      await FoodImages.delete(rows.first['image_path'] as String?);
+    }
     await db.delete('foods', where: 'id = ?', whereArgs: [foodId]);
   }
 
@@ -99,6 +115,54 @@ class FoodSearchRepository {
     }
     final id = await db.insert('foods', map);
     return food.copyWith(id: id);
+  }
+
+  Future<void> setPieceSize(int foodId, double size) async {
+    final db = await _source.database;
+    await db.update(
+      'foods',
+      {'piece_grams': size},
+      where: 'id = ?',
+      whereArgs: [foodId],
+    );
+  }
+
+  Future<void> applyCorrection(Food food) async {
+    final db = await _source.database;
+    await db.update(
+      'entries',
+      {
+        'name': food.name,
+        'brand': food.brand,
+        'calories_per_100g': food.caloriesPer100g,
+        'protein_per_100g': food.proteinPer100g,
+        'carbs_per_100g': food.carbsPer100g,
+        'fat_per_100g': food.fatPer100g,
+      },
+      where: 'food_id = ?',
+      whereArgs: [food.id],
+    );
+  }
+
+  Future<void> _downloadImage(Food food) async {
+    final url = food.imageUrl;
+    if (url == null || food.id == null) return;
+    try {
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return;
+      final name = await FoodImages.save(response.bodyBytes);
+      final db = await _source.database;
+      await db.update(
+        'foods',
+        {'image_path': name},
+        where: 'id = ?',
+        whereArgs: [food.id],
+      );
+    } catch (_) {
+      return;
+    }
   }
 
   Future<Food?> _localByBarcode(String barcode) async {

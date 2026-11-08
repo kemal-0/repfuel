@@ -1,9 +1,13 @@
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
+import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/nutrition_limits.dart';
+import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 class CustomFoodPage extends StatefulWidget {
   const CustomFoodPage({super.key, this.initialName, this.food});
@@ -29,6 +33,7 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
   late final _brandController = TextEditingController(
     text: widget.food?.brand ?? '',
   );
+  final _referenceController = TextEditingController(text: '100');
   late final _caloriesController = TextEditingController(
     text: _initial(widget.food?.caloriesPer100g),
   );
@@ -41,6 +46,12 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
   late final _fatController = TextEditingController(
     text: _initial(widget.food?.fatPer100g),
   );
+  late final _pieceController = TextEditingController(
+    text: _initial(widget.food?.pieceSize),
+  );
+
+  late FoodBasis _basis = widget.food?.basis ?? FoodBasis.grams;
+  late String? _imagePath = widget.food?.imagePath;
 
   static String _initial(double? value) {
     if (value == null || value == 0) return '';
@@ -53,15 +64,25 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
   void dispose() {
     _nameController.dispose();
     _brandController.dispose();
+    _referenceController.dispose();
     _caloriesController.dispose();
     _proteinController.dispose();
     _carbsController.dispose();
     _fatController.dispose();
+    _pieceController.dispose();
     super.dispose();
   }
 
   double _parse(TextEditingController controller) =>
       double.tryParse(controller.text.trim().replaceAll(',', '.')) ?? 0;
+
+  double get _reference {
+    final value = _parse(_referenceController);
+    return value <= 0 ? 100 : value;
+  }
+
+  double _per100(TextEditingController controller) =>
+      per100From(_parse(controller), _reference);
 
   void _convertFromKilojoules() {
     final value = _parse(_caloriesController);
@@ -74,34 +95,107 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     _formKey.currentState?.validate();
   }
 
+  Future<void> _pickImage() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Camera'),
+              onTap: () => Navigator.of(context).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 600,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+    final name = await FoodImages.save(await picked.readAsBytes());
+    if (mounted) setState(() => _imagePath = name);
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
     final brand = _brandController.text.trim();
     final existing = widget.food;
-    final saved = await _repository.saveCustom(
-      Food(
-        id: existing?.id,
-        name: _nameController.text.trim(),
-        brand: brand.isEmpty ? null : brand,
-        barcode: existing?.barcode,
-        imageUrl: existing?.imageUrl,
-        caloriesPer100g: _parse(_caloriesController),
-        proteinPer100g: _parse(_proteinController),
-        carbsPer100g: _parse(_carbsController),
-        fatPer100g: _parse(_fatController),
-        source: existing?.source ?? FoodSource.user,
-      ),
+    final piece = _parse(_pieceController);
+    final food = Food(
+      id: existing?.id,
+      name: _nameController.text.trim(),
+      brand: brand.isEmpty ? null : brand,
+      barcode: existing?.barcode,
+      imageUrl: existing?.imageUrl,
+      imagePath: _imagePath,
+      caloriesPer100g: _per100(_caloriesController),
+      proteinPer100g: _per100(_proteinController),
+      carbsPer100g: _per100(_carbsController),
+      fatPer100g: _per100(_fatController),
+      source: existing?.source ?? FoodSource.user,
+      basis: _basis,
+      pieceSize: piece > 0 ? piece : null,
+      micros: existing?.micros,
     );
+    final saved = await _repository.saveCustom(food);
+    if (existing != null && _macrosChanged(existing, food)) {
+      await _offerCorrection(food);
+    }
     if (!mounted) return;
     Navigator.of(context).pop(saved);
+  }
+
+  static bool _macrosChanged(Food a, Food b) =>
+      a.caloriesPer100g != b.caloriesPer100g ||
+      a.proteinPer100g != b.proteinPer100g ||
+      a.carbsPer100g != b.carbsPer100g ||
+      a.fatPer100g != b.fatPer100g;
+
+  Future<void> _offerCorrection(Food food) async {
+    final count = await _repository.entryCountFor(food.id!);
+    if (count == 0 || !mounted) return;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Fix past entries too?'),
+        content: Text(
+          'This food is in $count logged '
+          '${count == 1 ? 'entry' : 'entries'}. If the old numbers were '
+          'wrong, apply the correction to them. Otherwise only new entries '
+          'use these numbers.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('New entries only'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Apply to past'),
+          ),
+        ],
+      ),
+    );
+    if (apply == true) await _repository.applyCorrection(food);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final editing = widget.food != null;
-    final current = _parse(_caloriesController);
+    final current = _per100(_caloriesController);
     final suspicious = isImplausibleEnergy(current);
 
     return Scaffold(
@@ -117,6 +211,24 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Row(
+              children: [
+                FoodThumb(
+                  food: Food(
+                    name: '',
+                    caloriesPer100g: 0,
+                    imagePath: _imagePath,
+                    imageUrl: widget.food?.imageUrl,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: _pickImage,
+                  child: Text(_imagePath == null ? 'Add photo' : 'Change photo'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _nameController,
               autofocus: !editing,
@@ -139,7 +251,46 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
               ),
             ),
             const SizedBox(height: 24),
-            Text('Nutrition per 100 g', style: theme.textTheme.titleSmall),
+            SegmentedButton<FoodBasis>(
+              segments: const [
+                ButtonSegment(value: FoodBasis.grams, label: Text('Solid (g)')),
+                ButtonSegment(
+                  value: FoodBasis.millilitres,
+                  label: Text('Liquid (ml)'),
+                ),
+              ],
+              selected: {_basis},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) =>
+                  setState(() => _basis = selection.first),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text('Nutrition per', style: theme.textTheme.titleSmall),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 110,
+                  child: TextFormField(
+                    controller: _referenceController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      suffixText: _basis.label,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Type what the package says, like 33 g = 100 kcal.',
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _caloriesController,
@@ -159,9 +310,9 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
                 if (parsed == null || parsed <= 0) {
                   return 'Calories are required';
                 }
-                if (isImplausibleEnergy(parsed)) {
-                  return 'Above ${maxCaloriesPer100g.round()} kcal per 100 g '
-                      'is impossible - pure fat is 900';
+                if (isImplausibleEnergy(per100From(parsed, _reference))) {
+                  return 'Above ${maxCaloriesPer100g.round()} kcal per 100 '
+                      '${_basis.label} is impossible - pure fat is 900';
                 }
                 return null;
               },
@@ -186,7 +337,7 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
                         onPressed: _convertFromKilojoules,
                         child: Text(
                           'Convert to '
-                          '${kilojoulesToKilocalories(current).round()} kcal',
+                          '${kilojoulesToKilocalories(_parse(_caloriesController)).round()} kcal',
                         ),
                       ),
                     ],
@@ -215,6 +366,19 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
                   child: _MacroField(controller: _fatController, label: 'Fat'),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _pieceController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'One piece is (optional)',
+                suffixText: _basis.label,
+                helperText: 'Lets you log this food by count',
+                border: const OutlineInputBorder(),
+              ),
             ),
           ],
         ),

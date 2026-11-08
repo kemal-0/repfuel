@@ -4,6 +4,7 @@ import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/nutrition_limits.dart';
+import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:flutter/material.dart';
 
 class FoodsPage extends StatefulWidget {
@@ -66,7 +67,7 @@ class _FoodsPageState extends State<FoodsPage> {
               ? 'This food is not used in any entry.'
               : 'This food is used in $count '
                     '${count == 1 ? 'entry' : 'entries'}. '
-                    'Deleting it removes those entries from your diary too.',
+                    'They stay in your diary with the numbers they were logged with.',
         ),
         actions: [
           TextButton(
@@ -126,16 +127,11 @@ class _FoodsPageState extends State<FoodsPage> {
                               food.caloriesPer100g,
                             );
                             return ListTile(
-                              leading: Icon(
-                                food.isCustom
-                                    ? Icons.edit_note
-                                    : Icons.qr_code_2,
-                                color: bad ? theme.colorScheme.error : null,
-                              ),
+                              leading: FoodThumb(food: food),
                               title: Text(food.name),
                               subtitle: Text(
                                 '${food.brand ?? 'No brand'} · '
-                                '${food.caloriesPer100g.round()} kcal / 100 g'
+                                '${food.caloriesPer100g.round()} kcal / 100 ${food.basis.label}'
                                 '${bad ? '  ·  looks wrong' : ''}',
                                 style: bad
                                     ? TextStyle(color: theme.colorScheme.error)

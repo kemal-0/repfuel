@@ -1,3 +1,4 @@
+import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,8 @@ class SettingsStore {
   static const _kCalorieTarget = 'calorie_target';
   static const _kGoalWeight = 'goal_weight';
   static const _kProteinTarget = 'protein_target';
+  static const _kGoalMode = 'goal_mode';
+  static const _kGoalTolerance = 'goal_tolerance';
   static const _kVolumeTracking = 'volume_tracking';
   static const _kWeightUnit = 'weight_unit';
   static const _kLengthUnit = 'length_unit';
@@ -62,6 +65,28 @@ class SettingsStore {
     } else {
       await prefs.setDouble(_kGoalWeight, value);
     }
+    _bump();
+  }
+
+  Future<GoalMode> goalMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return GoalMode.parse(prefs.getString(_kGoalMode));
+  }
+
+  Future<void> setGoalMode(GoalMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kGoalMode, mode.name);
+    _bump();
+  }
+
+  Future<int> goalTolerance() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_kGoalTolerance) ?? 5;
+  }
+
+  Future<void> setGoalTolerance(int percent) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kGoalTolerance, percent.clamp(0, 50));
     _bump();
   }
 

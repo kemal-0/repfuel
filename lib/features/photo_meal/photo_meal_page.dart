@@ -79,7 +79,7 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
 
     for (final item in items) {
       await _diary.add(
-        FoodEntry.adHoc(
+        FoodEntry(
           name: item.name,
           grams: item.grams,
           loggedAt: _timestamp(),

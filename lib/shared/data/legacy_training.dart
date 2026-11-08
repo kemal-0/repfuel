@@ -74,3 +74,36 @@ ConvertedTraining convertLegacyTraining(
     ],
   );
 }
+
+List<Row> convertLegacyEntries(List<Row> entries, List<Row> foods) {
+  final byId = {for (final food in foods) food['id']: food};
+  return [
+    for (final entry in entries) _snapshotEntry(entry, byId[entry['food_id']]),
+  ];
+}
+
+Row _snapshotEntry(Row entry, Row? food) {
+  double value(String nutrient) =>
+      ((food?['${nutrient}_per_100g'] ??
+                  entry['ad_hoc_${nutrient}_per_100g'] ??
+                  0)
+              as num)
+          .toDouble();
+  return {
+    'id': entry['id'],
+    'food_id': food == null ? null : entry['food_id'],
+    'meal': entry['meal'],
+    'grams': entry['grams'],
+    'logged_at': entry['logged_at'],
+    'day': entry['day'],
+    'name': food?['name'] ?? entry['ad_hoc_name'] ?? 'Unknown',
+    'brand': food?['brand'],
+    'is_custom': food?['source'] == 'user' ? 1 : 0,
+    'is_text': 0,
+    'basis': 'g',
+    'calories_per_100g': value('calories'),
+    'protein_per_100g': value('protein'),
+    'carbs_per_100g': value('carbs'),
+    'fat_per_100g': value('fat'),
+  };
+}

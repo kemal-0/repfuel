@@ -418,24 +418,11 @@ class _MealSection extends StatelessWidget {
             dense: true,
             contentPadding: const EdgeInsets.only(left: 32, right: 16),
             title: Text(item.name),
-            subtitle: Text(_subtitle(item)),
+            subtitle: Text(item.detail),
             trailing: Text('${item.calories.round()} kcal'),
           ),
       ],
     );
-  }
-
-  String _subtitle(DiaryItem item) {
-    final parts = <String>[
-      '${item.grams.round()} g',
-      if (item.isAdHoc)
-        'AI estimate'
-      else if (item.isCustom)
-        'My food'
-      else if (item.brand != null)
-        item.brand!,
-    ];
-    return parts.join(' · ');
   }
 }
 

@@ -1,6 +1,11 @@
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/diary/amount_sheet.dart';
+import 'package:custom_tracker/features/diary/text_entry_sheet.dart';
+import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
+import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/features/food_search/food_search_page.dart';
 import 'package:custom_tracker/features/photo_meal/photo_meal_page.dart';
+import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/meal_name.dart';
@@ -20,6 +25,10 @@ class MealSheet extends StatefulWidget {
 
 class _MealSheetState extends State<MealSheet> {
   static final _repository = DiaryRepository(AppDatabase.instance);
+  static final _foods = FoodSearchRepository(
+    const OffApi(),
+    AppDatabase.instance,
+  );
 
   List<DiaryItem> _items = const [];
   bool _loading = true;
@@ -55,13 +64,41 @@ class _MealSheetState extends State<MealSheet> {
     );
     if (food == null || food.id == null || !mounted) return;
 
-    final grams = await _askGrams(food.name, 100);
-    if (grams == null || !mounted) return;
+    final result = await showAmountSheet(
+      context: context,
+      title: food.name,
+      basis: food.basis,
+      per100: food.per100,
+      pieceSize: food.pieceSize,
+    );
+    if (result == null || !mounted) return;
 
+    if (result.newPieceSize != null) {
+      await _foods.setPieceSize(food.id!, result.newPieceSize!);
+    }
     await _repository.add(
-      FoodEntry.food(
-        foodId: food.id!,
-        grams: grams,
+      FoodEntry.ofFood(
+        food,
+        grams: result.base,
+        loggedAt: _timestamp(),
+        meal: widget.meal,
+        enteredAmount: result.amount,
+        enteredUnit: result.unit,
+      ),
+    );
+    await _load();
+  }
+
+  Future<void> _addText() async {
+    final entry = await showTextEntrySheet(context: context);
+    if (entry == null || !mounted) return;
+    await _repository.add(
+      FoodEntry.text(
+        name: entry.name,
+        calories: entry.values.calories,
+        protein: entry.values.protein,
+        carbs: entry.values.carbs,
+        fat: entry.values.fat,
         loggedAt: _timestamp(),
         meal: widget.meal,
       ),
@@ -79,25 +116,46 @@ class _MealSheetState extends State<MealSheet> {
     await _load();
   }
 
-  Future<void> _editGrams(DiaryItem item) async {
-    final grams = await _askGrams(item.name, item.grams);
-    if (grams == null || !mounted) return;
-    await _repository.updateGrams(item.entryId, grams);
+  Future<void> _edit(DiaryItem item) async {
+    if (item.isText) {
+      final entry = await showTextEntrySheet(
+        context: context,
+        existing: TextEntry(name: item.name, values: item.per100),
+      );
+      if (entry == null || !mounted) return;
+      await _repository.updateText(
+        item.entryId,
+        name: entry.name,
+        calories: entry.values.calories,
+        protein: entry.values.protein,
+        carbs: entry.values.carbs,
+        fat: entry.values.fat,
+      );
+    } else {
+      final result = await showAmountSheet(
+        context: context,
+        title: item.name,
+        basis: item.basis,
+        per100: item.per100,
+        pieceSize: item.enteredUnit == AmountUnit.pieces
+            ? item.grams / (item.enteredAmount ?? 1)
+            : null,
+        initialAmount: item.enteredAmount ?? item.grams,
+        initialUnit: item.enteredUnit,
+      );
+      if (result == null || !mounted) return;
+      await _repository.updateAmount(
+        item.entryId,
+        grams: result.base,
+        enteredAmount: result.amount,
+        enteredUnit: result.unit,
+      );
+    }
     await _load();
   }
 
   Future<void> _remove(DiaryItem item) async {
-    final restore = FoodEntry(
-      foodId: item.foodId,
-      meal: widget.meal,
-      grams: item.grams,
-      loggedAt: item.loggedAt,
-      adHocName: item.adHocName,
-      adHocCaloriesPer100g: item.adHocCaloriesPer100g,
-      adHocProteinPer100g: item.adHocProteinPer100g,
-      adHocCarbsPer100g: item.adHocCarbsPer100g,
-      adHocFatPer100g: item.adHocFatPer100g,
-    );
+    final restore = item.toEntry(inMeal: widget.meal);
     await _repository.remove(item.entryId);
     await _load();
     if (!mounted) return;
@@ -117,38 +175,6 @@ class _MealSheetState extends State<MealSheet> {
       );
   }
 
-  Future<double?> _askGrams(String title, double initial) {
-    final controller = TextEditingController(text: initial.round().toString());
-    return showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Grams', suffixText: 'g'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final grams = double.tryParse(
-                controller.text.replaceAll(',', '.'),
-              );
-              if (grams == null || grams <= 0) return;
-              Navigator.of(context).pop(grams);
-            },
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -157,6 +183,13 @@ class _MealSheetState extends State<MealSheet> {
     return Scaffold(
         appBar: AppBar(
           title: Text(widget.meal),
+          actions: [
+            IconButton(
+              onPressed: _addText,
+              icon: const Icon(Icons.bolt),
+              tooltip: 'Quick entry',
+            ),
+          ],
           leading: IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.of(context).pop(),
@@ -212,7 +245,7 @@ class _MealSheetState extends State<MealSheet> {
                               final item = _items[index];
                               return ListTile(
                                 title: Text(item.name),
-                                subtitle: Text(_subtitle(item)),
+                                subtitle: Text(item.detail),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -223,7 +256,7 @@ class _MealSheetState extends State<MealSheet> {
                                     ),
                                   ],
                                 ),
-                                onTap: () => _editGrams(item),
+                                onTap: () => _edit(item),
                               );
                             },
                           ),
@@ -231,18 +264,5 @@ class _MealSheetState extends State<MealSheet> {
                 ],
               ),
     );
-  }
-
-  String _subtitle(DiaryItem item) {
-    final parts = <String>[
-      '${item.grams.round()} g',
-      if (item.isAdHoc)
-        'AI estimate'
-      else if (item.isCustom)
-        'My food'
-      else if (item.brand != null)
-        item.brand!,
-    ];
-    return parts.join(' · ');
   }
 }

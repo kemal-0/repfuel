@@ -39,7 +39,7 @@ class BackupService {
   static final BackupService instance = BackupService._();
 
   static const _magic = 'CCTB1';
-  static const _formatVersion = 2;
+  static const _formatVersion = 3;
   static const _saltLength = 16;
   static const _nonceLength = 12;
   static const _macLength = 16;
@@ -72,6 +72,7 @@ class BackupService {
       'exercise_defs': await db.query('exercise_defs'),
       'exercises': await db.query('exercises'),
       'set_logs': await db.query('set_logs'),
+      'day_goals': await db.query('day_goals'),
       'measurement_types': await db.query('measurement_types'),
       'measurements': await db.query('measurements'),
     };
@@ -178,7 +179,9 @@ class BackupService {
       for (final row in foods) {
         await txn.insert('foods', row);
       }
-      for (final row in entries) {
+      final legacyEntries =
+          entries.isNotEmpty && !entries.first.containsKey('calories_per_100g');
+      for (final row in legacyEntries ? convertLegacyEntries(entries, foods) : entries) {
         await txn.insert('entries', row);
       }
       for (final row in weights) {
@@ -218,6 +221,7 @@ class BackupService {
     'exercise_defs',
     'exercises',
     'set_logs',
+    'day_goals',
     'measurement_types',
     'measurements',
   ];

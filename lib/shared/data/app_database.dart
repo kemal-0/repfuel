@@ -8,7 +8,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _fileName = 'calory_tracker.db';
-  static const _version = 6;
+  static const _version = 7;
 
   Future<Database>? _opening;
 
@@ -41,25 +41,16 @@ class AppDatabase {
         calories_per_100g REAL NOT NULL,
         protein_per_100g REAL NOT NULL DEFAULT 0,
         carbs_per_100g REAL NOT NULL DEFAULT 0,
-        fat_per_100g REAL NOT NULL DEFAULT 0
+        fat_per_100g REAL NOT NULL DEFAULT 0,
+        basis TEXT NOT NULL DEFAULT 'g',
+        piece_grams REAL,
+        image_path TEXT,
+        micros TEXT
       )
     ''');
 
-    await db.execute('''
-      CREATE TABLE entries (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        food_id INTEGER REFERENCES foods(id) ON DELETE CASCADE,
-        meal TEXT,
-        grams REAL NOT NULL,
-        logged_at INTEGER NOT NULL,
-        day TEXT NOT NULL,
-        ad_hoc_name TEXT,
-        ad_hoc_calories_per_100g REAL,
-        ad_hoc_protein_per_100g REAL,
-        ad_hoc_carbs_per_100g REAL,
-        ad_hoc_fat_per_100g REAL
-      )
-    ''');
+    await _createEntries(db);
+    await db.execute(_goalsSchema);
 
     await db.execute('''
       CREATE TABLE weights (
@@ -70,12 +61,47 @@ class AppDatabase {
       )
     ''');
 
-    await db.execute('CREATE INDEX idx_entries_day ON entries(day)');
     await db.execute('CREATE UNIQUE INDEX idx_foods_barcode ON foods(barcode)');
     await db.execute('CREATE INDEX idx_weights_day ON weights(day)');
     await _createTraining(db);
   }
 
+
+  static const _goalsSchema = '''
+    CREATE TABLE day_goals (
+      day TEXT PRIMARY KEY,
+      calorie_target INTEGER NOT NULL,
+      protein_target INTEGER NOT NULL DEFAULT 0,
+      mode TEXT NOT NULL DEFAULT 'maintain',
+      tolerance INTEGER NOT NULL DEFAULT 5
+    )
+  ''';
+
+  static Future<void> _createEntries(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        food_id INTEGER REFERENCES foods(id) ON DELETE SET NULL,
+        meal TEXT,
+        grams REAL NOT NULL,
+        logged_at INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        name TEXT NOT NULL,
+        brand TEXT,
+        is_custom INTEGER NOT NULL DEFAULT 0,
+        is_text INTEGER NOT NULL DEFAULT 0,
+        basis TEXT NOT NULL DEFAULT 'g',
+        calories_per_100g REAL NOT NULL,
+        protein_per_100g REAL NOT NULL DEFAULT 0,
+        carbs_per_100g REAL NOT NULL DEFAULT 0,
+        fat_per_100g REAL NOT NULL DEFAULT 0,
+        micros TEXT,
+        entered_amount REAL,
+        entered_unit TEXT
+      )
+    ''');
+    await db.execute('CREATE INDEX idx_entries_day ON entries(day)');
+  }
 
   static const _exerciseSchema = [
     '''
@@ -236,6 +262,26 @@ class AppDatabase {
     } else if (oldVersion < 6) {
       await migrateExerciseCatalog(db);
     }
+    if (oldVersion < 7) {
+      await migrateFoodSnapshots(db);
+    }
+  }
+
+  static Future<void> migrateFoodSnapshots(DatabaseExecutor db) async {
+    await db.execute("ALTER TABLE foods ADD COLUMN basis TEXT NOT NULL DEFAULT 'g'");
+    await db.execute('ALTER TABLE foods ADD COLUMN piece_grams REAL');
+    await db.execute('ALTER TABLE foods ADD COLUMN image_path TEXT');
+    await db.execute('ALTER TABLE foods ADD COLUMN micros TEXT');
+    final rows = convertLegacyEntries(
+      await db.query('entries'),
+      await db.query('foods'),
+    );
+    await db.execute('DROP TABLE entries');
+    await _createEntries(db);
+    for (final row in rows) {
+      await db.insert('entries', row);
+    }
+    await db.execute(_goalsSchema);
   }
 
   static Future<void> migrateExerciseCatalog(DatabaseExecutor db) async {
