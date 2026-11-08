@@ -9,6 +9,7 @@ import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/widgets/ai_status.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -140,7 +141,7 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AiStatus()),
             ),
           if (_error != null)
             Padding(

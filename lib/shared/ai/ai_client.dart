@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/net.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class AiException implements Exception {
@@ -11,6 +13,32 @@ class AiException implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+String aiFailureMessage(String provider, int status, String body) {
+  var detail = '';
+  try {
+    final error = (jsonDecode(body) as Map)['error'] as Map;
+    detail = (error['message'] as String).trim();
+  } catch (_) {}
+  if (detail.length > 160) detail = '${detail.substring(0, 160)}…';
+  final lower = detail.toLowerCase();
+  if (status != 401 && (lower.contains('credit') || lower.contains('quota'))) {
+    return 'Your $provider account is out of credit.';
+  }
+  String withDetail(String text) => detail.isEmpty ? text : '$text $detail';
+  return switch (status) {
+    400 => withDetail('$provider rejected the request.'),
+    401 => '$provider rejected the API key. Check it in Profile.',
+    403 => withDetail('This API key is not allowed to do that.'),
+    404 => 'Model not found. Check the model name in Profile.',
+    408 || 504 => '$provider timed out. Try again.',
+    413 => 'The request is too large. Try a smaller photo or less text.',
+    429 => 'Too many requests. Wait a moment and try again.',
+    529 => '$provider is overloaded right now. Try again shortly.',
+    >= 500 => '$provider is having a problem ($status). Try again shortly.',
+    _ => withDetail('$provider returned an error ($status).'),
+  };
 }
 
 class AiImage {
@@ -22,7 +50,8 @@ class AiImage {
 class AiClient {
   const AiClient();
 
-  static const _timeout = Duration(seconds: 90);
+  static const timeout = Duration(seconds: 90);
+  static final status = ValueNotifier<String?>(null);
   static const _maxTokens = 16000;
 
   Future<String> complete(
@@ -39,25 +68,39 @@ class AiClient {
     final model = await settings.aiModel(provider);
 
     try {
+      status.value = 'Checking connection';
       await ensureOnline(provider.host);
+      status.value = 'Waiting for ${provider.label}';
       return await switch (provider) {
         AiProvider.claude => _claude(prompt, key, model, image, schema),
         AiProvider.openai => _openai(prompt, key, model, image, schema),
-      }.timeout(_timeout);
+      }.timeout(timeout);
     } on AiException {
       rethrow;
     } on OfflineException {
       throw AiException('No internet connection.');
     } on TimeoutException {
-      throw AiException('${provider.label} took too long. Try again.');
+      throw AiException(
+        '${provider.label} did not answer within ${timeout.inSeconds} seconds. '
+        'Try again.',
+      );
     } on FormatException {
-      throw AiException('Unexpected response from ${provider.label}.');
+      throw AiException('${provider.label} sent a response the app could not read.');
     } on TypeError {
-      throw AiException('Unexpected response from ${provider.label}.');
+      throw AiException('${provider.label} sent a response the app could not read.');
+    } on HandshakeException {
+      throw AiException(
+        'Secure connection to ${provider.label} failed. '
+        'Check the phone date and any VPN.',
+      );
+    } on SocketException {
+      throw AiException('The connection to ${provider.label} was lost.');
     } catch (_) {
       throw AiException(
         'Could not reach ${provider.label}. Check your connection.',
       );
+    } finally {
+      status.value = null;
     }
   }
 
@@ -103,7 +146,7 @@ class AiClient {
         ],
       }),
     );
-    _checkStatus(response);
+    _checkStatus(response, AiProvider.claude.label);
 
     final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
     if (body['stop_reason'] == 'refusal') {
@@ -167,7 +210,7 @@ class AiClient {
         ],
       }),
     );
-    _checkStatus(response);
+    _checkStatus(response, AiProvider.openai.label);
 
     final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
     final choices = body['choices'] as List;
@@ -179,19 +222,16 @@ class AiClient {
     return _nonEmpty(message['content'] as String? ?? '');
   }
 
-  static void _checkStatus(http.Response response) {
-    switch (response.statusCode) {
-      case 200:
-        return;
-      case 401:
-        throw AiException('Invalid API key. Check it in Profile.');
-      case 404:
-        throw AiException('Model not found. Check it in Profile.');
-      case 429:
-        throw AiException('Rate limited. Try again in a moment.');
-      default:
-        throw AiException('Request failed (${response.statusCode}).');
-    }
+  static void _checkStatus(http.Response response, String provider) {
+    status.value = 'Reading the response';
+    if (response.statusCode == 200) return;
+    throw AiException(
+      aiFailureMessage(
+        provider,
+        response.statusCode,
+        utf8.decode(response.bodyBytes, allowMalformed: true),
+      ),
+    );
   }
 
   static String _nonEmpty(String text) {

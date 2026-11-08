@@ -4,6 +4,7 @@ import 'package:custom_tracker/features/food_search/data/food_search_repository.
 import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/widgets/ai_status.dart';
 import 'package:flutter/material.dart';
 
 class FoodAssistantPage extends StatefulWidget {
@@ -151,7 +152,7 @@ class _FoodAssistantPageState extends State<FoodAssistantPage> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AiStatus()),
             ),
           if (_error != null)
             Padding(
