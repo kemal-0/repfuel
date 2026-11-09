@@ -17,6 +17,25 @@ class WeightRepository {
     );
   }
 
+  Future<List<WeightEntry>> all() async {
+    final db = await _source.database;
+    final rows = await db.query('weights', orderBy: 'day DESC');
+    return rows.map(WeightEntry.fromMap).toList();
+  }
+
+  Future<void> update(int id, double kg) async {
+    final db = await _source.database;
+    await db.update('weights', {'kg': kg}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> restore(WeightEntry entry) async {
+    final db = await _source.database;
+    await db.insert('weights', {
+      if (entry.id != null) 'id': entry.id,
+      ...entry.toMap(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<List<WeightEntry>> since(DateTime? from) async {
     final db = await _source.database;
     final rows = from == null

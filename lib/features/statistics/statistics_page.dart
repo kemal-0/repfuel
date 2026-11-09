@@ -5,6 +5,7 @@ import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/training/data/measurements_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/weight/data/weight_repository.dart';
+import 'package:custom_tracker/features/weight/weight_history_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
@@ -259,6 +260,13 @@ class _StatisticsPageState extends State<StatisticsPage> {
     await _load();
   }
 
+  Future<void> _openWeightHistory() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const WeightHistoryPage()),
+    );
+    await _load();
+  }
+
   Future<void> _pickVolumeDay() async {
     final picked = await showMonthSheet(context: context, selected: _volumeDay);
     if (picked == null) return;
@@ -367,7 +375,16 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   },
                 ),
                 const SizedBox(height: 24),
-                Text('Weight', style: theme.textTheme.titleMedium),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Weight', style: theme.textTheme.titleMedium),
+                    TextButton(
+                      onPressed: _openWeightHistory,
+                      child: const Text('History'),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 200,

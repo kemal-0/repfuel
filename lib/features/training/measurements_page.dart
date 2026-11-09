@@ -1,4 +1,5 @@
 import 'package:custom_tracker/features/training/data/measurements_repository.dart';
+import 'package:custom_tracker/features/training/measurement_history_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/units.dart';
@@ -72,6 +73,15 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
     );
     if (cm == null) return;
     await _repository.log(type.id, cm);
+    await _load();
+  }
+
+  Future<void> _openHistory(MeasurementType type) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => MeasurementHistoryPage(type: type),
+      ),
+    );
     await _load();
   }
 
@@ -150,8 +160,8 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: Text(
-                    'Tap to record a new value. Log as often or as rarely '
-                    'as you like - one value per day per measurement.',
+                    'Use + to record a new value, or tap a measurement to edit '
+                    'its history. One value per day per measurement.',
                   ),
                 ),
                 const Divider(),
@@ -176,12 +186,17 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                           ),
                         ),
                         IconButton(
+                          icon: const Icon(Icons.add),
+                          tooltip: 'Log value',
+                          onPressed: () => _log(type),
+                        ),
+                        IconButton(
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () => _deleteType(type),
                         ),
                       ],
                     ),
-                    onTap: () => _log(type),
+                    onTap: () => _openHistory(type),
                   ),
                 ),
               ],

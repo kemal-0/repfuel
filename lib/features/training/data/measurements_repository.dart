@@ -24,6 +24,24 @@ class MeasurementPoint {
   final double cm;
 }
 
+class MeasurementRecord {
+  const MeasurementRecord({
+    required this.id,
+    required this.typeId,
+    required this.day,
+    required this.cm,
+    required this.loggedAt,
+  });
+
+  final int id;
+  final int typeId;
+  final String day;
+  final double cm;
+  final int loggedAt;
+
+  DateTime get date => DateTime.parse(day);
+}
+
 class MeasurementsRepository {
   const MeasurementsRepository(this._source);
 
@@ -76,6 +94,53 @@ class MeasurementsRepository {
       'cm': cm,
       'day': dayKey(when),
       'logged_at': when.millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<MeasurementRecord>> records(int typeId) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'measurements',
+      where: 'type_id = ?',
+      whereArgs: [typeId],
+      orderBy: 'day DESC',
+    );
+    return rows
+        .map(
+          (row) => MeasurementRecord(
+            id: row['id'] as int,
+            typeId: row['type_id'] as int,
+            day: row['day'] as String,
+            cm: (row['cm'] as num).toDouble(),
+            loggedAt: row['logged_at'] as int,
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> update(int id, double cm) async {
+    final db = await _source.database;
+    await db.update(
+      'measurements',
+      {'cm': cm},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> remove(int id) async {
+    final db = await _source.database;
+    await db.delete('measurements', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> restore(MeasurementRecord record) async {
+    final db = await _source.database;
+    await db.insert('measurements', {
+      'id': record.id,
+      'type_id': record.typeId,
+      'cm': record.cm,
+      'day': record.day,
+      'logged_at': record.loggedAt,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
