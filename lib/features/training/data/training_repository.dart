@@ -119,11 +119,17 @@ class SlotDraft {
 bool isReservedDayName(String name) =>
     const {'rest', 'rest day'}.contains(name.trim().toLowerCase());
 
-List<Exercise> remainingExercises(ProgramDay day, Set<int> logged) {
+int plannedSets(ProgramDay day, int defId) => day.exercises
+    .where((exercise) => exercise.defId == defId)
+    .fold(0, (sum, exercise) => sum + (exercise.sets < 1 ? 1 : exercise.sets));
+
+List<Exercise> remainingExercises(ProgramDay day, Map<int, int> logged) {
   final seen = <int>{};
   return [
     for (final exercise in day.exercises)
-      if (!logged.contains(exercise.defId) && seen.add(exercise.defId)) exercise,
+      if (seen.add(exercise.defId) &&
+          (logged[exercise.defId] ?? 0) < plannedSets(day, exercise.defId))
+        exercise,
   ];
 }
 
@@ -405,21 +411,31 @@ class TrainingRepository {
     int defId,
     List<SetLog> sets, {
     DateTime? day,
+    bool append = false,
   }) async {
     final db = await _source.database;
     final today = dayKey(day ?? DateTime.now());
     final now = DateTime.now().millisecondsSinceEpoch;
     await db.transaction((txn) async {
-      await txn.delete(
-        'set_logs',
-        where: 'def_id = ? AND day = ?',
-        whereArgs: [defId, today],
-      );
+      var start = 0;
+      if (append) {
+        final rows = await txn.rawQuery(
+          'SELECT COUNT(*) AS n FROM set_logs WHERE def_id = ? AND day = ?',
+          [defId, today],
+        );
+        start = rows.first['n'] as int;
+      } else {
+        await txn.delete(
+          'set_logs',
+          where: 'def_id = ? AND day = ?',
+          whereArgs: [defId, today],
+        );
+      }
       for (var i = 0; i < sets.length; i++) {
         await txn.insert('set_logs', {
           'def_id': defId,
           'day': today,
-          'set_index': i,
+          'set_index': start + i,
           'kg': sets[i].kg,
           'amount': sets[i].amount,
           'logged_at': now,
@@ -460,15 +476,16 @@ class TrainingRepository {
     ];
   }
 
-  Future<Set<int>> loggedOn(DateTime day) async {
+  Future<Map<int, int>> loggedOn(DateTime day) async {
     final db = await _source.database;
     final rows = await db.query(
       'set_logs',
-      columns: ['DISTINCT def_id'],
+      columns: ['def_id', 'COUNT(*) AS n'],
       where: 'day = ?',
       whereArgs: [dayKey(day)],
+      groupBy: 'def_id',
     );
-    return {for (final row in rows) row['def_id'] as int};
+    return {for (final row in rows) row['def_id'] as int: row['n'] as int};
   }
 
   static const _setVolume = '''

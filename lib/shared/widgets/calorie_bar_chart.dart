@@ -14,6 +14,7 @@ class CalorieBarChart extends StatelessWidget {
     required this.target,
     required this.mode,
     required this.tolerance,
+    this.goals = const {},
   });
 
   final DateTime endDate;
@@ -21,6 +22,7 @@ class CalorieBarChart extends StatelessWidget {
   final double target;
   final GoalMode mode;
   final int tolerance;
+  final Map<String, DayGoal> goals;
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +37,14 @@ class CalorieBarChart extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
 
-    final limit = target * (1 + tolerance / 100);
-    Color barColor(double value) =>
-        mode != GoalMode.bulk && value > limit ? colors.error : colors.primary;
+    Color barColor(int index) {
+      final goal = goals[dayKey(days[index])];
+      final dayTarget = goal?.calories.toDouble() ?? target;
+      final limit = dayTarget * (1 + (goal?.tolerance ?? tolerance) / 100);
+      final isOver =
+          (goal?.mode ?? mode) != GoalMode.bulk && values[index] > limit;
+      return isOver ? colors.error : colors.primary;
+    }
 
     var peak = target;
     for (final value in values) {
@@ -51,10 +58,11 @@ class CalorieBarChart extends StatelessWidget {
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => colors.surfaceContainerHigh,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
-              '${rod.toY.round()} kcal',
-              theme.textTheme.bodySmall ?? const TextStyle(),
-            ),
+            getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                BarTooltipItem(
+                  '${rod.toY.round()} kcal',
+                  theme.textTheme.bodySmall ?? const TextStyle(),
+                ),
           ),
         ),
         barGroups: [
@@ -66,8 +74,8 @@ class CalorieBarChart extends StatelessWidget {
                   toY: values[i],
                   width: 14,
                   color: i == days.length - 1
-                      ? barColor(values[i])
-                      : barColor(values[i]).withValues(alpha: 0.4),
+                      ? barColor(i)
+                      : barColor(i).withValues(alpha: 0.4),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(4),
                   ),

@@ -8,6 +8,8 @@ import 'package:custom_tracker/features/training/measurements_page.dart';
 import 'package:custom_tracker/features/training/split_import_page.dart';
 import 'package:custom_tracker/features/training/workout_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/day_format.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +26,8 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Program _program = const Program(name: 'My split');
   List<ProgramDay> _days = const [];
-  Set<int> _loggedToday = const {};
+  Map<int, int> _loggedToday = const {};
+  bool _finishedToday = false;
   bool _loading = true;
 
   int get _today => DateTime.now().weekday;
@@ -50,12 +53,14 @@ class _TrainingPageState extends State<TrainingPage> {
     final program = await _repository.program();
     final days = await _repository.days();
     final logged = await _repository.loggedOn(DateTime.now());
+    final finishedDay = await SettingsStore.instance.workoutFinishedDay();
     unawaited(HomeWidgets.sync());
     if (!mounted) return;
     setState(() {
       _program = program;
       _days = days;
       _loggedToday = logged;
+      _finishedToday = finishedDay == dayKey(DateTime.now());
       _loading = false;
     });
   }
@@ -84,7 +89,7 @@ class _TrainingPageState extends State<TrainingPage> {
                     child: Text(
                       endDate == null
                           ? 'No end date'
-                          : 'Ends ${dayKey(endDate!)}',
+                          : 'Ends ${formatDay(endDate!)}',
                     ),
                   ),
                   if (endDate != null)
@@ -307,7 +312,7 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Widget _buildWorkoutButton(ProgramDay day) {
     final remaining = remainingExercises(day, _loggedToday);
-    if (remaining.isEmpty) {
+    if (remaining.isEmpty || _finishedToday) {
       return FilledButton.icon(
         onPressed: null,
         icon: const Icon(Icons.check),
@@ -318,7 +323,7 @@ class _TrainingPageState extends State<TrainingPage> {
       onPressed: () => _startWorkout(day),
       icon: const Icon(Icons.play_arrow),
       label: Text(
-        remaining.length < day.exercises.length
+        day.exercises.any((e) => _loggedToday.containsKey(e.defId))
             ? 'Continue workout'
             : 'Start workout',
       ),
@@ -384,7 +389,7 @@ class _TrainingPageState extends State<TrainingPage> {
                   if (exercise.rest != null)
                     'Rest ${exercise.rest!.clockLabel}',
                   if (exercise.lastChanged != null)
-                    'since ${dayKey(exercise.lastChanged!)}',
+                    'since ${formatDay(exercise.lastChanged!)}',
                 ].join('  ·  '),
               ),
               trailing: Text(

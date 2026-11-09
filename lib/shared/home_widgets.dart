@@ -2,6 +2,7 @@ import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/day_key.dart';
 import 'package:home_widget/home_widget.dart';
 
 const maxWidgetExercises = 5;
@@ -86,21 +87,35 @@ class HomeWidgets {
     try {
       final now = DateTime.now();
       final days = await _training.days();
-      final today = days.where((d) => d.weekday == now.weekday).firstOrNull;
-      final workout = workoutWidgetText(today, now.weekday);
+      for (var weekday = 1; weekday <= 7; weekday++) {
+        final day = days.where((d) => d.weekday == weekday).firstOrNull;
+        final workout = workoutWidgetText(day, weekday);
+        await HomeWidget.saveWidgetData('workout_title_$weekday', workout.title);
+        await HomeWidget.saveWidgetData('workout_body_$weekday', workout.body);
+      }
       final totals = await _diary.totalsForDay(now);
       final settings = SettingsStore.instance;
+      final calorieTarget = await settings.calorieTarget();
+      final proteinTarget = await settings.proteinTarget();
       final diet = dietWidgetText(
         calories: totals.calories,
         protein: totals.protein,
-        calorieTarget: await settings.calorieTarget(),
-        proteinTarget: await settings.proteinTarget(),
+        calorieTarget: calorieTarget,
+        proteinTarget: proteinTarget,
       );
-      await HomeWidget.saveWidgetData('workout_title', workout.title);
-      await HomeWidget.saveWidgetData('workout_body', workout.body);
+      final empty = dietWidgetText(
+        calories: 0,
+        protein: 0,
+        calorieTarget: calorieTarget,
+        proteinTarget: proteinTarget,
+      );
+      await HomeWidget.saveWidgetData('diet_day', dayKey(now));
       await HomeWidget.saveWidgetData('diet_calories', diet.calories);
       await HomeWidget.saveWidgetData('diet_protein', diet.protein);
       await HomeWidget.saveWidgetData('diet_remaining', diet.remaining);
+      await HomeWidget.saveWidgetData('diet_calories_empty', empty.calories);
+      await HomeWidget.saveWidgetData('diet_protein_empty', empty.protein);
+      await HomeWidget.saveWidgetData('diet_remaining_empty', empty.remaining);
       await HomeWidget.updateWidget(
         qualifiedAndroidName: '$_package.WorkoutWidgetProvider',
       );

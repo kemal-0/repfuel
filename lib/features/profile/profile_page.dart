@@ -34,6 +34,10 @@ class _ProfilePageState extends State<ProfilePage> {
   GoalMode _goalMode = GoalMode.maintain;
   bool _volumeTracking = true;
   bool _fullScreenAlert = false;
+  String? _targetError;
+  String? _proteinError;
+  String? _toleranceError;
+  String? _goalError;
   AiProvider _provider = AiProvider.claude;
   Map<AiProvider, String> _aiKeys = {};
   Map<AiProvider, String> _aiModels = {};
@@ -123,36 +127,59 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  Future<void> _save() async {
+  void _saved(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _saveGoals() async {
     final target = int.tryParse(_targetController.text.trim());
-    if (target != null && target > 0) {
-      await _settings.setCalorieTarget(target);
-    }
-
-    await _settings.setProteinTarget(
-      int.tryParse(_proteinController.text.trim()) ?? 0,
-    );
-
+    final proteinText = _proteinController.text.trim();
+    final protein = proteinText.isEmpty ? 0 : int.tryParse(proteinText);
+    final tolerance = int.tryParse(_toleranceController.text.trim());
     final goalText = _goalController.text.trim().replaceAll(',', '.');
     final goal = goalText.isEmpty ? null : double.tryParse(goalText);
-    await _settings.setGoalWeight(goal == null ? null : Units.toKg(goal));
+    final goalKg = goal == null ? null : Units.toKg(goal);
 
+    setState(() {
+      _targetError = target == null || target < 500 || target > 20000
+          ? 'Enter 500 to 20000'
+          : null;
+      _proteinError = protein == null || protein < 0 || protein > 1000
+          ? 'Enter 0 to 1000'
+          : null;
+      _toleranceError = tolerance == null || tolerance < 0 || tolerance > 50
+          ? 'Enter 0 to 50'
+          : null;
+      _goalError =
+          goalText.isNotEmpty &&
+              (goalKg == null || goalKg <= 0 || goalKg > 500)
+          ? 'Enter a valid weight'
+          : null;
+    });
+    if (_targetError != null ||
+        _proteinError != null ||
+        _toleranceError != null ||
+        _goalError != null) {
+      return;
+    }
+
+    await _settings.setCalorieTarget(target!);
+    await _settings.setProteinTarget(protein!);
+    await _settings.setGoalWeight(goalKg);
     await _settings.setGoalMode(_goalMode);
-    final tolerance = int.tryParse(_toleranceController.text.trim());
-    if (tolerance != null) await _settings.setGoalTolerance(tolerance);
+    await _settings.setGoalTolerance(tolerance!);
     await DiaryRepository(AppDatabase.instance).refreshGoal(DateTime.now());
+    if (mounted) _saved('Goals saved');
+  }
 
+  Future<void> _saveAi() async {
     _stashProvider();
     await _settings.setAiProvider(_provider);
     for (final provider in AiProvider.values) {
       await _settings.setAiKey(provider, _aiKeys[provider] ?? '');
       await _settings.setAiModel(provider, _aiModels[provider] ?? '');
     }
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Saved')));
+    if (mounted) _saved('AI settings saved');
   }
 
   Future<String?> _askPassphrase(String title, String helper) {
@@ -245,6 +272,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (confirmed != true || !mounted) return;
       setState(() => _busy = true);
       final summary = await _backup.restore(plan);
+      _settings.notifyChanged();
       if (!mounted) return;
       setState(() => _busy = false);
       await _load();
@@ -284,20 +312,22 @@ class _ProfilePageState extends State<ProfilePage> {
                 TextField(
                   controller: _targetController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Daily calorie target',
+                    errorText: _targetError,
                     suffixText: 'kcal',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _proteinController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Daily protein target (optional)',
+                    errorText: _proteinError,
                     suffixText: 'g',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -308,6 +338,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   decoration: InputDecoration(
                     labelText: 'Goal weight (optional)',
+                    errorText: _goalError,
                     suffixText: Units.weight.label,
                     border: const OutlineInputBorder(),
                   ),
@@ -326,15 +357,16 @@ class _ProfilePageState extends State<ProfilePage> {
                 TextField(
                   controller: _toleranceController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Calorie tolerance',
                     helperText: 'How far from the target still counts as met',
+                    errorText: _toleranceError,
                     suffixText: '%',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: _save, child: const Text('Save')),
+                FilledButton(onPressed: _saveGoals, child: const Text('Save goals')),
                 const SizedBox(height: 32),
                 const AppearanceSection(),
                 const SizedBox(height: 24),
@@ -464,7 +496,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                FilledButton(onPressed: _save, child: const Text('Save AI settings')),
+                FilledButton(onPressed: _saveAi, child: const Text('Save AI settings')),
                 const SizedBox(height: 32),
                 Text('Backup', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),

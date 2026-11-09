@@ -5,24 +5,27 @@ import 'package:custom_tracker/shared/day_key.dart';
 import 'package:flutter/material.dart';
 
 const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July',
-  'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-Color _resultColor(Brightness brightness, GoalResult result, ColorScheme scheme) =>
-    switch (result) {
-      GoalResult.hit =>
-        brightness == Brightness.dark
-            ? const Color(0xFF3FA88A)
-            : const Color(0xFF2E9E83),
-      GoalResult.near =>
-        brightness == Brightness.dark
-            ? const Color(0xFFBE7A2C)
-            : const Color(0xFFC2701A),
-      GoalResult.miss => scheme.error,
-    };
+Color _resultColor(GoalResult result, ColorScheme scheme) => switch (result) {
+  GoalResult.hit => scheme.primary,
+  GoalResult.near => scheme.tertiary,
+  GoalResult.miss => scheme.error,
+};
 
 Future<DateTime?> showMonthSheet({
   required BuildContext context,
@@ -73,7 +76,7 @@ class _MonthSheetState extends State<_MonthSheet> {
   Widget _legend(GoalResult result, String label, ThemeData theme) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _Mark(result: result, color: _resultColor(theme.brightness, result, theme.colorScheme)),
+      _Mark(result: result, color: _resultColor(result, theme.colorScheme)),
       const SizedBox(width: 4),
       Text(label, style: theme.textTheme.labelSmall),
     ],
@@ -136,9 +139,10 @@ class _MonthSheetState extends State<_MonthSheet> {
               for (var day = 1; day <= daysInMonth; day++)
                 _DayCell(
                   date: DateTime(_month.year, _month.month, day),
-                  result: _results[dayKey(
-                    DateTime(_month.year, _month.month, day),
-                  )],
+                  result:
+                      _results[dayKey(
+                        DateTime(_month.year, _month.month, day),
+                      )],
                   selected:
                       dayStart(widget.selected) ==
                       DateTime(_month.year, _month.month, day),
@@ -237,7 +241,7 @@ class _DayCell extends StatelessWidget {
                   : Center(
                       child: _Mark(
                         result: result!,
-                        color: _resultColor(theme.brightness, result!, colors),
+                        color: _resultColor(result!, colors),
                       ),
                     ),
             ),

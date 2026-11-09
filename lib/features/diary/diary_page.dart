@@ -4,6 +4,7 @@ import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/diary/meal_sheet.dart';
+import 'package:custom_tracker/shared/day_format.dart';
 import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
@@ -36,6 +37,7 @@ class _DiaryPageState extends State<DiaryPage> {
   GoalMode _mode = GoalMode.maintain;
   int _tolerance = 5;
   Map<String, double> _micros = const {};
+  Map<String, DayGoal> _weekGoals = const {};
   bool _rating = false;
   bool _loading = true;
   bool _unlocked = false;
@@ -62,6 +64,10 @@ class _DiaryPageState extends State<DiaryPage> {
     final meals = await _repository.mealsForDay(_date);
     final totals = await _repository.totalsForDay(_date);
     final micros = await _repository.microsForDay(_date);
+    final weekGoals = await _repository.goalsBetween(
+      _date.subtract(const Duration(days: 6)),
+      _date,
+    );
     final week = await _repository.caloriesByDay(
       _date.subtract(const Duration(days: 6)),
       _date,
@@ -77,6 +83,7 @@ class _DiaryPageState extends State<DiaryPage> {
       _totals = totals;
       _week = week;
       _micros = micros;
+      _weekGoals = weekGoals;
       _loading = false;
     });
   }
@@ -265,7 +272,7 @@ class _DiaryPageState extends State<DiaryPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Copied to ${dayKey(target)}'),
+        content: Text('Copied to ${formatDay(target)}'),
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {
@@ -335,7 +342,7 @@ class _DiaryPageState extends State<DiaryPage> {
               tooltip: 'Copy day',
             ),
           IconButton(
-            onPressed: _rating ? null : _rateDay,
+            onPressed: _rating ? AiClient.cancel : _rateDay,
             icon: _rating
                 ? const SizedBox(
                     width: 18,
@@ -343,7 +350,7 @@ class _DiaryPageState extends State<DiaryPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.auto_awesome_outlined),
-            tooltip: 'Rate my day',
+            tooltip: _rating ? 'Cancel' : 'Rate my day',
           ),
         ],
       ),
@@ -425,6 +432,7 @@ class _DiaryPageState extends State<DiaryPage> {
                       target: _target.toDouble(),
                       mode: _mode,
                       tolerance: _tolerance,
+                      goals: _weekGoals,
                     ),
                   ),
                 ),
@@ -572,7 +580,7 @@ class _DateBar extends StatelessWidget {
         IconButton(onPressed: onPrevious, icon: const Icon(Icons.chevron_left)),
         TextButton(
           onPressed: onPick,
-          child: Text(isToday ? 'Today' : dayKey(date)),
+          child: Text(isToday ? 'Today' : formatDay(date)),
         ),
         IconButton(onPressed: onNext, icon: const Icon(Icons.chevron_right)),
       ],

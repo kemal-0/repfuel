@@ -92,7 +92,18 @@ class _AppShellState extends State<AppShell> {
       _ => null,
     };
     if (tab == null || !mounted || WorkoutPage.active) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    final navigator = Navigator.of(context);
+    while (navigator.canPop()) {
+      Route<dynamic>? top;
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      if (top == null || top!.popDisposition == RoutePopDisposition.doNotPop) {
+        return;
+      }
+      navigator.pop();
+    }
     setState(() => _selectedIndex = tab);
     activeTab.value = tab;
   }

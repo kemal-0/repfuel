@@ -66,10 +66,7 @@ class DiaryItem {
 
   String get detail => isText
       ? 'Quick entry'
-      : [
-          amountLabel,
-          if (isCustom) 'My food' else ?brand,
-        ].join(' · ');
+      : [amountLabel, if (isCustom) 'My food' else ?brand].join(' · ');
 
   FoodEntry toEntry({DateTime? at, String? inMeal}) => FoodEntry(
     foodId: foodId,
@@ -318,18 +315,16 @@ class DiaryRepository {
 
   Future<List<String>> recentMealNames({int limit = 8}) async {
     final db = await _source.database;
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT meal, MAX(logged_at) AS last_at
       FROM entries
       WHERE meal IS NOT NULL AND TRIM(meal) <> ''
       GROUP BY meal
       ORDER BY last_at DESC
-    ''',
-    );
-    return uniqueMealNames(
-      rows.map((row) => (row['meal'] as String).trim()),
-    ).take(limit).toList();
+    ''');
+    return uniqueMealNames(rows.map((row) => (row['meal'] as String).trim()))
+        .take(limit)
+        .toList();
   }
 
   Future<DayTotals> totalsForDay(DateTime day) => totalsBetween(day, day);
@@ -339,10 +334,7 @@ class DiaryRepository {
     return {for (final e in totals.entries) e.key: e.value.calories};
   }
 
-  Future<Map<String, DayTotals>> totalsByDay(
-    DateTime from,
-    DateTime to,
-  ) async {
+  Future<Map<String, DayTotals>> totalsByDay(DateTime from, DateTime to) async {
     final db = await _source.database;
     final rows = await db.rawQuery(
       '''
@@ -452,13 +444,15 @@ class DiaryRepository {
       mode: await settings.goalMode(),
       tolerance: await settings.goalTolerance(),
     );
+    final today = dayKey(DateTime.now());
     return {
       for (final entry in totals.entries)
-        entry.key: evaluateGoal(
-          goals[entry.key] ?? fallback,
-          entry.value.calories,
-          entry.value.protein,
-        ),
+        if (entry.key != today)
+          entry.key: evaluateGoal(
+            goals[entry.key] ?? fallback,
+            entry.value.calories,
+            entry.value.protein,
+          ),
     };
   }
 }

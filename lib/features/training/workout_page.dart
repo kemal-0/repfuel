@@ -1,24 +1,24 @@
+import 'dart:async';
+
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/training/rest_timer.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/material.dart';
 
 enum _Phase { lifting, resting, finished }
 
-enum _Leave { save, discard }
-
 class _Entry {
-  _Entry(this.exercise, this.last);
+  _Entry(this.exercise, this.last, this.count);
 
   final Exercise exercise;
   final SessionLog? last;
+  final int count;
   final done = <SetLog>[];
-  bool saved = false;
-
-  int get count => exercise.sets < 1 ? 1 : exercise.sets;
+  bool closed = false;
 }
 
 double? _parse(String text) {
@@ -64,12 +64,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   _Entry get _current => _entries[_index];
 
-  bool get _unsaved =>
-      _phase != _Phase.finished &&
-      _entries.isNotEmpty &&
-      _current.done.isNotEmpty &&
-      !_current.saved;
-
   double get _progress {
     var total = 0;
     var done = 0;
@@ -114,10 +108,22 @@ class _WorkoutPageState extends State<WorkoutPage> {
     await settings.loadUnits();
     _fullScreen = await settings.fullScreenRestAlert();
 
+    final today = dayKey(DateTime.now());
     final entries = <_Entry>[];
     for (final exercise in widget.exercises) {
       final sessions = await _repository.sessions(exercise.defId);
-      entries.add(_Entry(exercise, sessions.isEmpty ? null : sessions.last));
+      final startedToday =
+          sessions.isNotEmpty && dayKey(sessions.last.day) == today;
+      final history = startedToday
+          ? sessions.sublist(0, sessions.length - 1)
+          : sessions;
+      final entry = _Entry(
+        exercise,
+        history.lastOrNull,
+        plannedSets(widget.day, exercise.defId),
+      );
+      if (startedToday) entry.done.addAll(sessions.last.sets);
+      entries.add(entry);
     }
     if (!mounted) return;
     setState(() {
@@ -136,7 +142,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final previous = entry.done.lastOrNull ?? _lastSessionSet(entry);
     final kg = previous?.kg;
     _weight.text = kg == null ? '' : trimNumber(Units.fromKg(kg));
-    _amount.text = previous?.amount == null ? '' : trimNumber(previous!.amount!);
+    _amount.text = previous?.amount == null
+        ? ''
+        : trimNumber(previous!.amount!);
     _error = null;
   }
 
@@ -147,17 +155,13 @@ class _WorkoutPageState extends State<WorkoutPage> {
     return sets[index < sets.length ? index : sets.length - 1];
   }
 
-  Future<void> _saveCurrent() async {
-    final entry = _current;
-    if (entry.done.isEmpty || entry.saved) return;
-    await _repository.logSession(entry.exercise.defId, entry.done);
-    entry.saved = true;
-  }
-
   void _moveOn({required bool rest, required _Entry from}) {
-    if (from.saved) {
+    if (from.closed) {
       if (_index == _entries.length - 1) {
         _phase = _Phase.finished;
+        unawaited(
+          SettingsStore.instance.setWorkoutFinishedDay(dayKey(DateTime.now())),
+        );
         return;
       }
       _index++;
@@ -191,54 +195,20 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
     _busy = true;
     entry.done.add(set);
-    if (entry.done.length >= entry.count) await _saveCurrent();
+    entry.closed = entry.done.length >= entry.count;
+    await _repository.logSession(entry.exercise.defId, entry.done);
     _busy = false;
     if (!mounted) return;
     setState(() => _moveOn(rest: true, from: entry));
   }
 
-  Future<void> _skipExercise() async {
+  void _skipExercise() {
     if (_busy) return;
-    _busy = true;
     final entry = _current;
-    await _saveCurrent();
-    _busy = false;
-    if (!mounted) return;
     setState(() {
-      entry.saved = true;
+      entry.closed = true;
       _moveOn(rest: false, from: entry);
     });
-  }
-
-  Future<void> _confirmLeave() async {
-    final choice = await showDialog<_Leave>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Leave workout?'),
-        content: Text(
-          'Your sets of ${_current.exercise.name} are not saved yet. '
-          'Finished exercises are already saved.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Keep training'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(_Leave.discard),
-            child: const Text('Discard'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(_Leave.save),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return;
-    if (choice == _Leave.save) await _saveCurrent();
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
   }
 
   String get _nextLabel {
@@ -249,31 +219,25 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_unsaved,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.day.displayName),
-          bottom: _loading
-              ? null
-              : PreferredSize(
-                  preferredSize: const Size.fromHeight(4),
-                  child: LinearProgressIndicator(
-                    value: _phase == _Phase.finished ? 1 : _progress,
-                  ),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.day.displayName),
+        bottom: _loading
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(4),
+                child: LinearProgressIndicator(
+                  value: _phase == _Phase.finished ? 1 : _progress,
                 ),
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : switch (_phase) {
-                _Phase.lifting => _buildLifting(),
-                _Phase.resting => RestView(timer: _timer, next: _nextLabel),
-                _Phase.finished => _buildFinished(),
-              },
+              ),
       ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : switch (_phase) {
+              _Phase.lifting => _buildLifting(),
+              _Phase.resting => RestView(timer: _timer, next: _nextLabel),
+              _Phase.finished => _buildFinished(),
+            },
     );
   }
 

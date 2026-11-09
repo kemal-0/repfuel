@@ -1,7 +1,6 @@
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/legacy_training.dart';
@@ -14,7 +13,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   final diary = DiaryRepository(AppDatabase.instance);
-  final foods = FoodSearchRepository(const OffApi(), AppDatabase.instance);
+  final foods = FoodSearchRepository(AppDatabase.instance);
   final day = DateTime(2026, 3, 2, 12);
 
   const milk = Food(
@@ -137,11 +136,13 @@ void main() {
 
     test('cut allows being under', () {
       expect(evaluateGoal(goal(GoalMode.cut), 1500, 160), GoalResult.hit);
+      expect(evaluateGoal(goal(GoalMode.cut), 200, 160), GoalResult.miss);
       expect(evaluateGoal(goal(GoalMode.cut), 2500, 160), GoalResult.miss);
     });
 
     test('bulk allows being over', () {
       expect(evaluateGoal(goal(GoalMode.bulk), 2600, 160), GoalResult.hit);
+      expect(evaluateGoal(goal(GoalMode.bulk), 5000, 160), GoalResult.miss);
       expect(evaluateGoal(goal(GoalMode.bulk), 1500, 160), GoalResult.miss);
     });
 

@@ -36,6 +36,18 @@ class SettingsStore {
 
   void _bump() => revision.value++;
 
+  void notifyChanged() => _bump();
+
+  Future<String?> workoutFinishedDay() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('workout_finished_day');
+  }
+
+  Future<void> setWorkoutFinishedDay(String day) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('workout_finished_day', day);
+  }
+
   Future<int> calorieTarget() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getInt(_kCalorieTarget) ?? 2000;

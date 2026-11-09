@@ -8,6 +8,7 @@ import 'package:custom_tracker/features/weight/data/weight_repository.dart';
 import 'package:custom_tracker/features/weight/weight_history_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/day_format.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:custom_tracker/shared/units.dart';
@@ -121,6 +122,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
     );
     final goal = await _settings.goalWeight();
     final results = await _diary.goalResults(DateTime(2020), to);
+    final loggedDays = (await _diary.totalsByDay(DateTime(2020), to)).keys.toSet();
     final hitDays = {
       for (final entry in results.entries)
         if (entry.value == GoalResult.hit) entry.key,
@@ -165,7 +167,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
       _daysLogged = daysLogged;
       _goalStreak = currentStreak(hitDays, to);
       _bestGoalStreak = bestStreak(hitDays);
-      _logStreak = currentStreak(results.keys.toSet(), to);
+      _logStreak = currentStreak(loggedDays, to);
       _goalWeight = goal;
       _types = types;
       _typeId = typeId;
@@ -311,7 +313,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
             onPressed: _pickVolumeDay,
             iconAlignment: IconAlignment.end,
             icon: const Icon(Icons.calendar_today_outlined, size: 16),
-            label: Text(isToday ? 'Today' : dayKey(_volumeDay)),
+            label: Text(isToday ? 'Today' : formatDay(_volumeDay)),
           ),
         ],
       ),

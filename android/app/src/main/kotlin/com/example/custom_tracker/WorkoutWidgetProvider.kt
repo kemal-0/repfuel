@@ -7,6 +7,7 @@ import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
+import java.util.Calendar
 
 class WorkoutWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(
@@ -15,10 +16,11 @@ class WorkoutWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
+        val weekday = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
         appWidgetIds.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_workout).apply {
-                setTextViewText(R.id.workout_title, widgetData.getString("workout_title", "Workout"))
-                setTextViewText(R.id.workout_body, widgetData.getString("workout_body", "Open the app to sync"))
+                setTextViewText(R.id.workout_title, widgetData.getString("workout_title_$weekday", "Workout"))
+                setTextViewText(R.id.workout_body, widgetData.getString("workout_body_$weekday", "Open the app to sync"))
                 setOnClickPendingIntent(
                     R.id.widget_root,
                     HomeWidgetLaunchIntent.getActivity(

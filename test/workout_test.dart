@@ -194,7 +194,7 @@ void main() {
       expect(day.displayName, day.label);
     });
 
-    test('logged exercises drop out of the workout', () async {
+    test('only fully logged exercises drop out', () async {
       final seeded = (await repository.days()).first;
       await repository.saveDay(
         dayId: seeded.id,
@@ -202,18 +202,32 @@ void main() {
         slots: [bench(seeded.id), dip(seeded.id)],
       );
       final day = (await repository.days()).first;
-      await repository.logSession(day.exercises.first.defId, const [
+      final defId = day.exercises.first.defId;
+      await repository.logSession(defId, const [SetLog(kg: 60, amount: 10)]);
+      var logged = await repository.loggedOn(DateTime.now());
+      expect(remainingExercises(day, logged).length, 2);
+      await repository.logSession(defId, const [
+        SetLog(kg: 60, amount: 10),
+        SetLog(kg: 60, amount: 10),
         SetLog(kg: 60, amount: 10),
       ]);
-      final logged = await repository.loggedOn(DateTime.now());
+      logged = await repository.loggedOn(DateTime.now());
       expect(remainingExercises(day, logged).single.name, 'Dip');
-      await repository.logSession(day.exercises.last.defId, const [
-        SetLog(amount: 10),
-      ]);
-      expect(
-        remainingExercises(day, await repository.loggedOn(DateTime.now())),
-        isEmpty,
+    });
+
+    test('logging again can add instead of replace', () async {
+      final seeded = (await repository.days()).first;
+      await repository.saveDay(
+        dayId: seeded.id,
+        name: 'Push',
+        slots: [bench(seeded.id)],
       );
+      final defId = (await repository.days()).first.exercises.first.defId;
+      await repository.logSession(defId, const [SetLog(kg: 60, amount: 10)]);
+      await repository.logSession(defId, const [
+        SetLog(kg: 50, amount: 12),
+      ], append: true);
+      expect((await repository.sessions(defId)).single.sets.length, 2);
     });
 
     testWidgets('runs set by set and saves what was done', (tester) async {

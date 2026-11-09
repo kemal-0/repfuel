@@ -3,7 +3,6 @@ import 'package:custom_tracker/features/diary/amount_sheet.dart';
 import 'package:custom_tracker/features/diary/text_entry_sheet.dart';
 import 'package:custom_tracker/features/food_ai/describe_meal_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/features/food_search/food_search_page.dart';
 import 'package:custom_tracker/features/photo_meal/photo_meal_page.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
@@ -26,10 +25,7 @@ class MealSheet extends StatefulWidget {
 
 class _MealSheetState extends State<MealSheet> {
   static final _repository = DiaryRepository(AppDatabase.instance);
-  static final _foods = FoodSearchRepository(
-    const OffApi(),
-    AppDatabase.instance,
-  );
+  static final _foods = FoodSearchRepository(AppDatabase.instance);
 
   List<DiaryItem> _items = const [];
   bool _loading = true;

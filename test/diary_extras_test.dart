@@ -93,6 +93,12 @@ void main() {
       expect((await diary.itemsForDay(source)).length, 1);
     });
 
+    test('today is not judged yet', () async {
+      final now = DateTime.now();
+      await diary.copyItems(await diary.itemsForDay(source), now);
+      expect(await diary.goalResults(now, now), isEmpty);
+    });
+
     test('the target day gets a goal', () async {
       await diary.copyItems(await diary.itemsForDay(source), target);
       expect((await diary.goalResults(target, target)).length, 1);

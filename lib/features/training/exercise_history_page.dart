@@ -62,11 +62,39 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
       last: _sessions.isEmpty ? null : _sessions.last,
       perSet: _perSet,
     );
-    if (logged == null) return;
+    if (logged == null || !mounted) return;
+    final key = dayKey(logged.day);
+    var append = false;
+    if (_sessions.any((session) => dayKey(session.day) == key)) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Already logged that day'),
+          content: const Text('Add these sets, or replace what is there?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop('replace'),
+              child: const Text('Replace'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop('add'),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null) return;
+      append = choice == 'add';
+    }
     await _repository.logSession(
       widget.exercise.defId,
       logged.sets,
       day: logged.day,
+      append: append,
     );
     await _load();
   }
