@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:custom_tracker/app/coach_marks.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
@@ -23,6 +25,7 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   static final _settings = SettingsStore.instance;
   static final _backup = BackupService.instance;
+  static const _saveDelay = Duration(milliseconds: 600);
 
   final _targetController = TextEditingController();
   final _proteinController = TextEditingController();
@@ -45,6 +48,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   bool _keyVisible = false;
   bool _busy = false;
+  Timer? _goalsTimer;
+  Timer? _aiTimer;
 
   @override
   void initState() {
@@ -54,6 +59,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _goalsTimer?.cancel();
+    _aiTimer?.cancel();
     _targetController.dispose();
     _proteinController.dispose();
     _goalController.dispose();
@@ -125,13 +132,20 @@ class _ProfilePageState extends State<ProfilePage> {
       _modelController.text = _aiModels[provider] ?? '';
       _keyVisible = false;
     });
+    _commitAi();
   }
 
-  void _saved(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _scheduleGoals() {
+    _goalsTimer?.cancel();
+    _goalsTimer = Timer(_saveDelay, _commitGoals);
+  }
 
-  Future<void> _saveGoals() async {
+  void _scheduleAi() {
+    _aiTimer?.cancel();
+    _aiTimer = Timer(_saveDelay, _commitAi);
+  }
+
+  Future<void> _commitGoals() async {
     final target = int.tryParse(_targetController.text.trim());
     final proteinText = _proteinController.text.trim();
     final protein = proteinText.isEmpty ? 0 : int.tryParse(proteinText);
@@ -151,35 +165,26 @@ class _ProfilePageState extends State<ProfilePage> {
           ? 'Enter 0 to 50'
           : null;
       _goalError =
-          goalText.isNotEmpty &&
-              (goalKg == null || goalKg <= 0 || goalKg > 500)
+          goalText.isNotEmpty && (goalKg == null || goalKg <= 0 || goalKg > 500)
           ? 'Enter a valid weight'
           : null;
     });
-    if (_targetError != null ||
-        _proteinError != null ||
-        _toleranceError != null ||
-        _goalError != null) {
-      return;
-    }
 
-    await _settings.setCalorieTarget(target!);
-    await _settings.setProteinTarget(protein!);
-    await _settings.setGoalWeight(goalKg);
+    if (_targetError == null) await _settings.setCalorieTarget(target!);
+    if (_proteinError == null) await _settings.setProteinTarget(protein!);
+    if (_goalError == null) await _settings.setGoalWeight(goalKg);
+    if (_toleranceError == null) await _settings.setGoalTolerance(tolerance!);
     await _settings.setGoalMode(_goalMode);
-    await _settings.setGoalTolerance(tolerance!);
     await DiaryRepository(AppDatabase.instance).refreshGoal(DateTime.now());
-    if (mounted) _saved('Goals saved');
   }
 
-  Future<void> _saveAi() async {
+  Future<void> _commitAi() async {
     _stashProvider();
     await _settings.setAiProvider(_provider);
     for (final provider in AiProvider.values) {
       await _settings.setAiKey(provider, _aiKeys[provider] ?? '');
       await _settings.setAiModel(provider, _aiModels[provider] ?? '');
     }
-    if (mounted) _saved('AI settings saved');
   }
 
   Future<String?> _askPassphrase(String title, String helper) {
@@ -215,9 +220,9 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _export() => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => const ExportPage()));
+  Future<void> _export() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const ExportPage()));
 
   Future<void> _import() async {
     final picked = await FilePicker.pickFile();
@@ -289,9 +294,9 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _toast(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -307,231 +312,262 @@ class _ProfilePageState extends State<ProfilePage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text('Goals', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _targetController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Daily calorie target',
-                    errorText: _targetError,
-                    suffixText: 'kcal',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _proteinController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Daily protein target (optional)',
-                    errorText: _proteinError,
-                    suffixText: 'g',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _goalController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Goal weight (optional)',
-                    errorText: _goalError,
-                    suffixText: Units.weight.label,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SegmentedButton<GoalMode>(
-                  segments: [
-                    for (final mode in GoalMode.values)
-                      ButtonSegment(value: mode, label: Text(mode.label)),
-                  ],
-                  selected: {_goalMode},
-                  onSelectionChanged: (selection) =>
-                      setState(() => _goalMode = selection.first),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _toleranceController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Calorie tolerance',
-                    helperText: 'How far from the target still counts as met',
-                    errorText: _toleranceError,
-                    suffixText: '%',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: _saveGoals, child: const Text('Save goals')),
-                const SizedBox(height: 32),
-                const AppearanceSection(),
-                const SizedBox(height: 24),
-                Text('Units', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Row(
+                _Section(
+                  title: 'Goals',
                   children: [
-                    Expanded(
-                      child: SegmentedButton<WeightUnit>(
-                        segments: [
-                          for (final unit in WeightUnit.values)
-                            ButtonSegment(value: unit, label: Text(unit.label)),
-                        ],
-                        selected: {Units.weight},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (selection) =>
-                            _changeWeightUnit(selection.first),
+                    TextField(
+                      controller: _targetController,
+                      onChanged: (_) => _scheduleGoals(),
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Daily calorie target',
+                        errorText: _targetError,
+                        suffixText: 'kcal',
+                        border: const OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SegmentedButton<LengthUnit>(
-                        segments: [
-                          for (final unit in LengthUnit.values)
-                            ButtonSegment(value: unit, label: Text(unit.label)),
-                        ],
-                        selected: {Units.length},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (selection) async {
-                          await _settings.setLengthUnit(selection.first);
-                          if (mounted) setState(() {});
-                        },
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _proteinController,
+                      onChanged: (_) => _scheduleGoals(),
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Daily protein target (optional)',
+                        errorText: _proteinError,
+                        suffixText: 'g',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _goalController,
+                      onChanged: (_) => _scheduleGoals(),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Goal weight (optional)',
+                        errorText: _goalError,
+                        suffixText: Units.weight.label,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SegmentedButton<GoalMode>(
+                      segments: [
+                        for (final mode in GoalMode.values)
+                          ButtonSegment(value: mode, label: Text(mode.label)),
+                      ],
+                      selected: {_goalMode},
+                      onSelectionChanged: (selection) {
+                        setState(() => _goalMode = selection.first);
+                        _commitGoals();
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _toleranceController,
+                      onChanged: (_) => _scheduleGoals(),
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Calorie tolerance',
+                        helperText:
+                            'How far from the target still counts as met',
+                        errorText: _toleranceError,
+                        suffixText: '%',
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                Text('Training', style: theme.textTheme.titleMedium),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Track sets and volume'),
-                  subtitle: const Text(
-                    'Log every set. Off logs one value per session.',
-                  ),
-                  value: _volumeTracking,
-                  onChanged: (value) {
-                    setState(() => _volumeTracking = value);
-                    _settings.setVolumeTracking(value);
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Full-screen rest alert'),
-                  subtitle: const Text(
-                    'Takes over the screen when the phone is locked. Android '
-                    'may ask you to allow alarms and full-screen alerts.',
-                  ),
-                  value: _fullScreenAlert,
-                  onChanged: (value) {
-                    setState(() => _fullScreenAlert = value);
-                    _settings.setFullScreenRestAlert(value);
-                    if (value) RestNotifications.instance.allowFullScreen();
-                  },
-                ),
-                const SizedBox(height: 24),
-                Text('Food database', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.inventory_2_outlined),
-                  title: const Text('My foods'),
-                  subtitle: const Text('Edit or delete saved foods'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const FoodsPage()),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text('AI', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Text(
-                  'Keys are stored encrypted on this device only. '
-                  'Get one at ${_provider.keyHost}.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<AiProvider>(
-                  segments: [
-                    for (final provider in AiProvider.values)
-                      ButtonSegment(
-                        value: provider,
-                        label: Text(provider.label),
-                      ),
-                  ],
-                  selected: {_provider},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) =>
-                      _switchProvider(selection.first),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _modelController,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    labelText: 'Model',
-                    hintText: _provider.defaultModel,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _keyController,
-                  obscureText: !_keyVisible,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    labelText: '${_provider.label} API key',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      onPressed: () =>
-                          setState(() => _keyVisible = !_keyVisible),
-                      icon: Icon(
-                        _keyVisible ? Icons.visibility_off : Icons.visibility,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: _saveAi, child: const Text('Save AI settings')),
-                const SizedBox(height: 32),
-                Text('Backup', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Text(
-                  'Export selected data to a file, or restore from one.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                Row(
+                const SizedBox(height: 16),
+                const _Section(children: [AppearanceSection()]),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Units',
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _busy ? null : _export,
-                        icon: const Icon(Icons.upload_file),
-                        label: const Text('Export'),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SegmentedButton<WeightUnit>(
+                            segments: [
+                              for (final unit in WeightUnit.values)
+                                ButtonSegment(
+                                  value: unit,
+                                  label: Text(unit.label),
+                                ),
+                            ],
+                            selected: {Units.weight},
+                            showSelectedIcon: false,
+                            onSelectionChanged: (selection) =>
+                                _changeWeightUnit(selection.first),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SegmentedButton<LengthUnit>(
+                            segments: [
+                              for (final unit in LengthUnit.values)
+                                ButtonSegment(
+                                  value: unit,
+                                  label: Text(unit.label),
+                                ),
+                            ],
+                            selected: {Units.length},
+                            showSelectedIcon: false,
+                            onSelectionChanged: (selection) async {
+                              await _settings.setLengthUnit(selection.first);
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _busy ? null : _import,
-                        icon: const Icon(Icons.download),
-                        label: const Text('Restore'),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Training',
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Track sets and volume'),
+                      subtitle: const Text(
+                        'Log every set. Off logs one value per session.',
+                      ),
+                      value: _volumeTracking,
+                      onChanged: (value) {
+                        setState(() => _volumeTracking = value);
+                        _settings.setVolumeTracking(value);
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Full-screen rest alert'),
+                      subtitle: const Text(
+                        'Takes over the screen when the phone is locked. Android '
+                        'may ask you to allow alarms and full-screen alerts.',
+                      ),
+                      value: _fullScreenAlert,
+                      onChanged: (value) {
+                        setState(() => _fullScreenAlert = value);
+                        _settings.setFullScreenRestAlert(value);
+                        if (value) RestNotifications.instance.allowFullScreen();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Food database',
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.inventory_2_outlined),
+                      title: const Text('My foods'),
+                      subtitle: const Text('Add, edit or delete saved foods'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const FoodsPage()),
                       ),
                     ),
                   ],
                 ),
-                if (_busy)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 16),
-                    child: LinearProgressIndicator(),
-                  ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'AI',
+                  children: [
+                    Text(
+                      'Keys are stored encrypted on this device only. '
+                      'Get one at ${_provider.keyHost}.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<AiProvider>(
+                      segments: [
+                        for (final provider in AiProvider.values)
+                          ButtonSegment(
+                            value: provider,
+                            label: Text(provider.label),
+                          ),
+                      ],
+                      selected: {_provider},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (selection) =>
+                          _switchProvider(selection.first),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _modelController,
+                      onChanged: (_) => _scheduleAi(),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: 'Model',
+                        hintText: _provider.defaultModel,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _keyController,
+                      onChanged: (_) => _scheduleAi(),
+                      obscureText: !_keyVisible,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: '${_provider.label} API key',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          onPressed: () =>
+                              setState(() => _keyVisible = !_keyVisible),
+                          icon: Icon(
+                            _keyVisible
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Backup',
+                  children: [
+                    Text(
+                      'Export selected data to a file, or restore from one.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _busy ? null : _export,
+                            icon: const Icon(Icons.upload_file),
+                            label: const Text('Export'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _busy ? null : _import,
+                            icon: const Icon(Icons.download),
+                            label: const Text('Restore'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_busy)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 16),
+                        child: LinearProgressIndicator(),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.explore_outlined),
                   title: const Text('Replay intro'),
                   onTap: () => coachMarkRequests.value++,
@@ -539,6 +575,32 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 32),
               ],
             ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null) ...[
+              Text(title!, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
+            ],
+            ...children,
+          ],
+        ),
+      ),
     );
   }
 }
