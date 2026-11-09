@@ -26,6 +26,7 @@ class _AiStatusState extends State<AiStatus> {
   @override
   void dispose() {
     _timer.cancel();
+    AiClient.cancel();
     super.dispose();
   }
 
@@ -52,6 +53,8 @@ class _AiStatusState extends State<AiStatus> {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),
+        const SizedBox(height: 4),
+        const TextButton(onPressed: AiClient.cancel, child: Text('Cancel')),
       ],
     );
   }

@@ -4,7 +4,6 @@ import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/food_ai/meal_review_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -25,10 +24,7 @@ class PhotoMealPage extends StatefulWidget {
 
 class _PhotoMealPageState extends State<PhotoMealPage> {
   static const _api = MealAi();
-  static final _foods = FoodSearchRepository(
-    const OffApi(),
-    AppDatabase.instance,
-  );
+  static final _foods = FoodSearchRepository(AppDatabase.instance);
 
   final _picker = ImagePicker();
 
@@ -64,7 +60,7 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
       }
       final foods = await _foods.allFoods();
       if (!mounted) return;
-      final drafts = resolveMealItems([
+      final resolved = resolveMealItems([
         for (final item in items)
           {
             'food_id': null,
@@ -76,6 +72,7 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
             'fat_per_100g': item.fatPer100g,
           },
       ], foods);
+      final drafts = resolved.items;
       for (final draft in drafts) {
         draft.addToFoods = false;
       }
@@ -83,6 +80,7 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
         MaterialPageRoute(
           builder: (_) => MealReviewPage(
             items: drafts,
+            skipped: resolved.skipped,
             loggedAt: _timestamp(),
             meal: widget.meal ?? unassignedMeal,
           ),

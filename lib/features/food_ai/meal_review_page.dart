@@ -10,9 +10,11 @@ class MealReviewPage extends StatefulWidget {
     required this.items,
     required this.loggedAt,
     required this.meal,
+    this.skipped = const [],
   });
 
   final List<MealDraftItem> items;
+  final List<String> skipped;
   final DateTime loggedAt;
   final String meal;
 
@@ -66,6 +68,7 @@ class _MealReviewPageState extends State<MealReviewPage> {
   @override
   Widget build(BuildContext context) {
     final total = _items.fold<double>(0, (sum, item) => sum + item.calories);
+    final offset = widget.skipped.isEmpty ? 0 : 1;
 
     return PopScope(
       canPop: _done || _items.isEmpty,
@@ -101,9 +104,21 @@ class _MealReviewPageState extends State<MealReviewPage> {
             ? const Center(child: Text('Nothing left to log'))
             : ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: _items.length,
+                itemCount: _items.length + offset,
                 itemBuilder: (context, index) {
-                  final item = _items[index];
+                  if (index < offset) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Could not estimate ${widget.skipped.join(', ')}. '
+                        'Add them yourself after logging.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    );
+                  }
+                  final item = _items[index - offset];
                   return _ItemCard(
                     key: ObjectKey(item),
                     item: item,

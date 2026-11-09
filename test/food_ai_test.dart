@@ -2,7 +2,6 @@ import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai_repository.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
@@ -18,7 +17,7 @@ void main() {
     test('uses saved numbers for a match', () {
       final items = resolveMealItems([
         {'food_id': 7, 'name': 'rice', 'grams': 200, 'calories_per_100g': 999},
-      ], [rice]);
+      ], [rice]).items;
       expect(items.single.foodId, 7);
       expect(items.single.per100.calories, 130);
     });
@@ -26,7 +25,7 @@ void main() {
     test('ignores an id that does not exist', () {
       final items = resolveMealItems([
         {'food_id': 99, 'name': 'Soup', 'grams': 300, 'calories_per_100g': 40},
-      ], [rice]);
+      ], [rice]).items;
       expect(items.single.foodId, isNull);
       expect(items.single.addToFoods, isTrue);
     });
@@ -34,7 +33,7 @@ void main() {
     test('matches by name when no id is given', () {
       final items = resolveMealItems([
         {'food_id': null, 'name': 'RICE', 'grams': 100, 'calories_per_100g': 500},
-      ], [rice]);
+      ], [rice]).items;
       expect(items.single.foodId, 7);
     });
 
@@ -44,9 +43,25 @@ void main() {
         {'food_id': null, 'name': 'Bad', 'grams': 100, 'calories_per_100g': 3000},
         {'food_id': 7, 'name': 'Rice', 'grams': 0},
         'junk',
-      ], [rice]);
+      ], [rice]).items;
       expect(items, isEmpty);
     });
+  });
+
+  test('reports items it could not use', () {
+    final parsed = resolveMealItems([
+      {'food_id': null, 'name': 'Mystery', 'grams': 100},
+      {'food_id': 99, 'name': '', 'grams': 100},
+    ], [rice]);
+    expect(parsed.items, isEmpty);
+    expect(parsed.skipped, ['Mystery', 'An unknown food']);
+  });
+
+  test('a match needs only an id and grams', () {
+    final parsed = resolveMealItems([
+      {'food_id': 7, 'grams': 150},
+    ], [rice]);
+    expect(parsed.items.single.name, 'Rice');
   });
 
   group('resolveFoodChanges', () {
@@ -61,6 +76,18 @@ void main() {
       }, [rice]);
       expect(reply.changes, isEmpty);
       expect(reply.comment, 'ok');
+    });
+
+    test('drops adds that would duplicate a food', () {
+      final reply = resolveFoodChanges({
+        'comment': '',
+        'changes': [
+          {'action': 'add', 'food_id': null, 'name': 'RICE', 'calories_per_100g': 10},
+          {'action': 'add', 'food_id': null, 'name': 'New', 'calories_per_100g': 10},
+          {'action': 'add', 'food_id': null, 'name': 'new', 'calories_per_100g': 10},
+        ],
+      }, [rice]);
+      expect(reply.changes.single.food!.name, 'New');
     });
 
     test('keeps a valid update', () {
@@ -78,7 +105,7 @@ void main() {
   group('logging', () {
     final repository = FoodAiRepository(AppDatabase.instance);
     final diary = DiaryRepository(AppDatabase.instance);
-    final foods = FoodSearchRepository(const OffApi(), AppDatabase.instance);
+    final foods = FoodSearchRepository(AppDatabase.instance);
     final at = DateTime(2026, 3, 2, 12);
 
     MealDraftItem soup({bool add = true}) => MealDraftItem(

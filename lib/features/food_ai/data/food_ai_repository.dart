@@ -103,7 +103,19 @@ class FoodAiRepository {
     });
   }
 
-  Future<void> applyChanges(List<FoodChange> changes) async {
+  Future<int> entryCount(int foodId) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM entries WHERE food_id = ?',
+      [foodId],
+    );
+    return rows.first['n'] as int;
+  }
+
+  Future<void> applyChanges(
+    List<FoodChange> changes, {
+    bool correctPast = false,
+  }) async {
     final db = await _source.database;
     final removedImages = <String?>[];
     await db.transaction((txn) async {
@@ -118,6 +130,22 @@ class FoodAiRepository {
               where: 'id = ?',
               whereArgs: [change.food!.id],
             );
+            if (correctPast) {
+              final food = change.food!;
+              await txn.update(
+                'entries',
+                {
+                  'name': food.name,
+                  'brand': food.brand,
+                  'calories_per_100g': food.caloriesPer100g,
+                  'protein_per_100g': food.proteinPer100g,
+                  'carbs_per_100g': food.carbsPer100g,
+                  'fat_per_100g': food.fatPer100g,
+                },
+                where: 'food_id = ?',
+                whereArgs: [food.id],
+              );
+            }
           case FoodChangeAction.delete:
             removedImages.add(change.current!.imagePath);
             await txn.delete(

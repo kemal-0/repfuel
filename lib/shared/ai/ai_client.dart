@@ -41,6 +41,10 @@ String aiFailureMessage(String provider, int status, String body) {
   };
 }
 
+class AiCancelled extends AiException {
+  AiCancelled() : super('Cancelled.');
+}
+
 class AiImage {
   const AiImage({required this.bytes, required this.mimeType});
   final List<int> bytes;
@@ -52,6 +56,15 @@ class AiClient {
 
   static const timeout = Duration(seconds: 90);
   static final status = ValueNotifier<String?>(null);
+  static http.Client? _active;
+  static bool _cancelled = false;
+
+  static void cancel() {
+    final client = _active;
+    if (client == null) return;
+    _cancelled = true;
+    client.close();
+  }
   static const _maxTokens = 16000;
 
   Future<String> complete(
@@ -67,51 +80,56 @@ class AiClient {
     }
     final model = await settings.aiModel(provider);
 
+    final client = http.Client();
+    _active = client;
+    _cancelled = false;
     try {
       status.value = 'Checking connection';
       await ensureOnline(provider.host);
+      if (_cancelled) throw AiCancelled();
       status.value = 'Waiting for ${provider.label}';
       return await switch (provider) {
-        AiProvider.claude => _claude(prompt, key, model, image, schema),
-        AiProvider.openai => _openai(prompt, key, model, image, schema),
+        AiProvider.claude => _claude(client, prompt, key, model, image, schema),
+        AiProvider.openai => _openai(client, prompt, key, model, image, schema),
       }.timeout(timeout);
     } on AiException {
       rethrow;
-    } on OfflineException {
-      throw AiException('No internet connection.');
-    } on TimeoutException {
-      throw AiException(
-        '${provider.label} did not answer within ${timeout.inSeconds} seconds. '
-        'Try again.',
-      );
-    } on FormatException {
-      throw AiException('${provider.label} sent a response the app could not read.');
-    } on TypeError {
-      throw AiException('${provider.label} sent a response the app could not read.');
-    } on HandshakeException {
-      throw AiException(
-        'Secure connection to ${provider.label} failed. '
-        'Check the phone date and any VPN.',
-      );
-    } on SocketException {
-      throw AiException('The connection to ${provider.label} was lost.');
-    } catch (_) {
-      throw AiException(
-        'Could not reach ${provider.label}. Check your connection.',
-      );
+    } catch (error) {
+      throw _failure(error, provider);
     } finally {
       status.value = null;
+      _active = null;
+      client.close();
     }
   }
 
+  static AiException _failure(Object error, AiProvider provider) {
+    if (_cancelled) return AiCancelled();
+    final label = provider.label;
+    return AiException(switch (error) {
+      OfflineException() => 'No internet connection.',
+      TimeoutException() =>
+        '$label did not answer within ${timeout.inSeconds} seconds. '
+            'Try again.',
+      FormatException() ||
+      TypeError() => '$label sent a response the app could not read.',
+      HandshakeException() =>
+        'Secure connection to $label failed. '
+            'Check the phone date and any VPN.',
+      SocketException() => 'The connection to $label was lost.',
+      _ => 'Could not reach $label. Check your connection.',
+    });
+  }
+
   Future<String> _claude(
+    http.Client client,
     String prompt,
     String key,
     String model,
     AiImage? image,
     Map<String, Object?>? schema,
   ) async {
-    final response = await http.post(
+    final response = await client.post(
       Uri.parse('https://api.anthropic.com/v1/messages'),
       headers: {
         'x-api-key': key,
@@ -167,13 +185,14 @@ class AiClient {
       schema == null ? null : {'type': 'json_schema', 'schema': schema};
 
   Future<String> _openai(
+    http.Client client,
     String prompt,
     String key,
     String model,
     AiImage? image,
     Map<String, Object?>? schema,
   ) async {
-    final response = await http.post(
+    final response = await client.post(
       Uri.parse('https://api.openai.com/v1/chat/completions'),
       headers: {
         'Authorization': 'Bearer $key',

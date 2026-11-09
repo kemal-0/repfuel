@@ -1,7 +1,6 @@
 import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/food_ai/meal_review_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/widgets/ai_status.dart';
@@ -22,10 +21,7 @@ class DescribeMealPage extends StatefulWidget {
 }
 
 class _DescribeMealPageState extends State<DescribeMealPage> {
-  static final _foods = FoodSearchRepository(
-    const OffApi(),
-    AppDatabase.instance,
-  );
+  static final _foods = FoodSearchRepository(AppDatabase.instance);
 
   final _text = TextEditingController();
   bool _loading = false;
@@ -45,10 +41,11 @@ class _DescribeMealPageState extends State<DescribeMealPage> {
       _error = null;
     });
     try {
-      final items = await const FoodAi().describeMeal(
+      final parsed = await const FoodAi().describeMeal(
         text,
         await _foods.allFoods(),
       );
+      final items = parsed.items;
       if (!mounted) return;
       setState(() => _loading = false);
       if (items.isEmpty) {
@@ -59,6 +56,7 @@ class _DescribeMealPageState extends State<DescribeMealPage> {
         MaterialPageRoute(
           builder: (_) => MealReviewPage(
             items: items,
+            skipped: parsed.skipped,
             loggedAt: widget.loggedAt,
             meal: widget.meal,
           ),
