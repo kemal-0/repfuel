@@ -5,7 +5,7 @@ A personal nutrition and training tracker for Android, built with Flutter. Every
 ## Features
 
 **Food**
-- Search OpenFoodFacts, scan barcodes, or add your own foods with photos.
+- Build your own food database, with photos and per-portion entry.
 - Log by grams, ounces, millilitres, litres, fluid ounces or pieces.
 - One-off text entries that stay out of the food database.
 - Logged entries keep their numbers if a food is later changed or deleted.
@@ -45,7 +45,7 @@ Requests go straight from the phone to the provider you choose, using your own k
 | Rate my day | A summary of that day |
 | Split import | The text you pasted |
 
-Images in the food database are never sent. API keys are kept in secure storage and are never included in backups.
+Running requests can be cancelled. Images in the food database are never sent. API keys are kept in secure storage and are never included in backups.
 
 ## Building
 
@@ -62,6 +62,10 @@ Run tests one at a time, because the test files share a database:
 flutter test -j 1
 ```
 
-Release builds are currently signed with the debug key.
+Release builds use `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists, and the debug key otherwise. That file is not tracked.
 
 See [docs/infra.md](docs/infra.md) for storage details.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).

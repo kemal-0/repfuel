@@ -30,6 +30,7 @@ Backups are manual files that you export and keep yourself. The app does not upl
 
 - Format 4 is a zip containing `data.json` and an `images/` folder.
 - You choose which data to include and an optional date range.
+- Android's automatic cloud backup is turned off, so the database only leaves the phone in a file you export.
 - Encryption is optional: AES-256-GCM with a PBKDF2 key from your passphrase.
 - Restoring replaces only the sections and dates in the file.
 - Older formats restore as a full replacement of the sections they contain.
@@ -40,12 +41,12 @@ The app makes requests only for these features:
 
 | Service | Used for |
 | --- | --- |
-| OpenFoodFacts | Food search, barcode lookup and product images |
+| OpenFoodFacts | Product images for foods added before barcode scanning was removed |
 | Anthropic or OpenAI | AI features, only with your own key |
 
 Each request checks connectivity first and has a timeout. AI requests time out after 90 seconds.
 
 ## Android integrations
 
-- `flutter_local_notifications` schedules the rest alert. The full-screen option needs the alarm and full-screen permissions on recent Android versions, and only takes over the screen while the phone is locked or the screen is off.
-- `home_widget` provides the workout and diet widgets. They refresh when the app is opened or resumed.
+- `flutter_local_notifications` schedules the rest alert. The full-screen option needs the alarm and full-screen permissions on recent Android versions, and only takes over the screen while the phone is locked or the screen is off. The app is allowed over the lock screen only when opened by that alert.
+- `home_widget` provides the workout and diet widgets. They refresh when the app is opened or resumed. Between refreshes they switch to the new day's plan and an empty diet line after midnight.
