@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:custom_tracker/app/active_tab.dart';
+import 'package:custom_tracker/app/coach_marks.dart';
 import 'package:custom_tracker/features/diary/diary_page.dart';
 import 'package:custom_tracker/features/profile/profile_page.dart';
 import 'package:custom_tracker/features/statistics/statistics_page.dart';
@@ -10,7 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.showIntro = false});
+
+  final bool showIntro;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -26,17 +29,50 @@ class _AppShellState extends State<AppShell> {
 
   int _selectedIndex = 0;
   StreamSubscription<Uri?>? _widgetClicks;
+  final _tabKeys = List.generate(4, (_) => GlobalKey());
 
   @override
   void initState() {
     super.initState();
     _listenToWidgets();
+    coachMarkRequests.addListener(_showIntro);
+    if (widget.showIntro) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showIntro());
+    }
   }
 
   @override
   void dispose() {
+    coachMarkRequests.removeListener(_showIntro);
+    CoachMarks.dismiss();
     _widgetClicks?.cancel();
     super.dispose();
+  }
+
+  void _showIntro() {
+    if (!mounted) return;
+    CoachMarks.show(context, [
+      CoachStep(
+        _tabKeys[0],
+        'Diary',
+        'Log meals and see your daily calories and protein.',
+      ),
+      CoachStep(
+        _tabKeys[1],
+        'Training',
+        'Plan your split and log sets during workouts.',
+      ),
+      CoachStep(
+        _tabKeys[2],
+        'Stats',
+        'Follow weight, nutrition and lifting progress over time.',
+      ),
+      CoachStep(
+        _tabKeys[3],
+        'Profile',
+        'Change targets, units and AI settings, or back up your data.',
+      ),
+    ]);
   }
 
   Future<void> _listenToWidgets() async {
@@ -73,25 +109,29 @@ class _AppShellState extends State<AppShell> {
           });
           activeTab.value = index;
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
+            key: _tabKeys[0],
+            icon: const Icon(Icons.book_outlined),
+            selectedIcon: const Icon(Icons.book),
             label: 'Diary',
           ),
           NavigationDestination(
-            icon: Icon(Icons.fitness_center_outlined),
-            selectedIcon: Icon(Icons.fitness_center),
+            key: _tabKeys[1],
+            icon: const Icon(Icons.fitness_center_outlined),
+            selectedIcon: const Icon(Icons.fitness_center),
             label: 'Training',
           ),
           NavigationDestination(
-            icon: Icon(Icons.analytics_outlined),
-            selectedIcon: Icon(Icons.analytics),
+            key: _tabKeys[2],
+            icon: const Icon(Icons.analytics_outlined),
+            selectedIcon: const Icon(Icons.analytics),
             label: 'Stats',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+            key: _tabKeys[3],
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
             label: 'Profile',
           ),
         ],

@@ -1,9 +1,16 @@
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
+import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+bool isSetupDone({
+  required bool flagged,
+  required bool hasTarget,
+  required bool hasData,
+}) => flagged || hasTarget || hasData;
 
 class SettingsStore {
   SettingsStore._();
@@ -20,6 +27,7 @@ class SettingsStore {
   static const _kLengthUnit = 'length_unit';
   static const _kFullScreenRestAlert = 'full_screen_rest_alert';
   static const _kAiProvider = 'ai_provider';
+  static const _kSetupDone = 'setup_done';
   static const _kLegacyApiKey = 'deepseek_api_key';
 
   static const _secure = FlutterSecureStorage();
@@ -166,6 +174,33 @@ class SettingsStore {
     } else {
       await prefs.setString(key, model);
     }
+  }
+
+  Future<bool> setupDone() async {
+    final prefs = await SharedPreferences.getInstance();
+    final flagged = prefs.getBool(_kSetupDone) ?? false;
+    final hasTarget = prefs.containsKey(_kCalorieTarget);
+    final hasData = !flagged && !hasTarget && await _hasAnyData();
+    final done = isSetupDone(
+      flagged: flagged,
+      hasTarget: hasTarget,
+      hasData: hasData,
+    );
+    if (done && !flagged) await prefs.setBool(_kSetupDone, true);
+    return done;
+  }
+
+  Future<void> setSetupDone(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kSetupDone, value);
+  }
+
+  Future<bool> _hasAnyData() async {
+    final db = await AppDatabase.instance.database;
+    for (final table in const ['entries', 'foods', 'set_logs']) {
+      if ((await db.query(table, limit: 1)).isNotEmpty) return true;
+    }
+    return false;
   }
 
   Future<String?> aiKey(AiProvider provider) =>

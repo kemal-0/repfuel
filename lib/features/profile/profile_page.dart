@@ -1,3 +1,4 @@
+import 'package:custom_tracker/app/coach_marks.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/profile/appearance_section.dart';
@@ -496,6 +497,13 @@ class _ProfilePageState extends State<ProfilePage> {
                     padding: EdgeInsets.only(top: 16),
                     child: LinearProgressIndicator(),
                   ),
+                const SizedBox(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.explore_outlined),
+                  title: const Text('Replay intro'),
+                  onTap: () => coachMarkRequests.value++,
+                ),
                 const SizedBox(height: 32),
               ],
             ),

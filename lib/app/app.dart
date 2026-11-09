@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:custom_tracker/app/shell.dart';
 import 'package:custom_tracker/app/theme_controller.dart';
+import 'package:custom_tracker/features/setup/setup_page.dart';
 import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter/material.dart';
 
@@ -21,7 +22,9 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 class App extends StatefulWidget {
-  const App({super.key});
+  const App({super.key, this.setupDone = true});
+
+  final bool setupDone;
 
   @override
   State<App> createState() => _AppState();
@@ -61,7 +64,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         theme: _themes.palette.theme(Brightness.light),
         darkTheme: _themes.palette.theme(Brightness.dark),
         themeMode: _themes.themeMode,
-        home: const AppShell(),
+        home: widget.setupDone ? const AppShell() : const SetupPage(),
       ),
     );
   }

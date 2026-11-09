@@ -18,6 +18,7 @@ Future<void> main() async {
   await ThemeController.instance.load();
   await SettingsStore.instance.loadUnits();
   await FoodImages.init();
+  final setupDone = await SettingsStore.instance.setupDone();
   unawaited(HomeWidgets.sync());
-  runApp(const App());
+  runApp(App(setupDone: setupDone));
 }
