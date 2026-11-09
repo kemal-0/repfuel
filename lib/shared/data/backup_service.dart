@@ -127,7 +127,7 @@ class BackupService {
     final dir = await getTemporaryDirectory();
     final stamp = dayKey(DateTime.now());
     final ext = passphrase.isEmpty ? 'zip' : 'cctb';
-    final file = File('${dir.path}/calory-backup-$stamp.$ext');
+    final file = File('${dir.path}/personal-training-tracker-backup-$stamp.$ext');
     await file.writeAsBytes(bytes);
     return file;
   }
@@ -162,7 +162,7 @@ class BackupService {
     try {
       unpacked = await Isolate.run(() => _unpack(bytes, passphrase));
     } catch (_) {
-      throw BackupException('That file is not a Calory Tracker backup.');
+      throw BackupException('That file is not a Personal Training Tracker backup.');
     }
     final error = unpacked.error;
     if (error != null) throw BackupException(error);
@@ -630,7 +630,7 @@ class BackupService {
     String? to;
     if (legacy) {
       if (doc['foods'] is! List) {
-        throw BackupException('That file is not a Calory Tracker backup.');
+        throw BackupException('That file is not a Personal Training Tracker backup.');
       }
       sections = {
         BackupSection.foods,
@@ -778,7 +778,7 @@ Future<Uint8List> _pack(_PackJob job) async {
 }
 
 Future<_Unpacked> _unpack(List<int> bytes, String passphrase) async {
-  const notBackup = _Unpacked.fail('That file is not a Calory Tracker backup.');
+  const notBackup = _Unpacked.fail('That file is not a Personal Training Tracker backup.');
   List<int> content = bytes;
 
   final head = bytes.length < _magicLength

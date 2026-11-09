@@ -55,7 +55,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: _themes,
       builder: (context, _) => MaterialApp(
-        title: 'Calory Tracker',
+        title: 'Personal Training Tracker',
         debugShowCheckedModeBanner: false,
         scrollBehavior: const _AppScrollBehavior(),
         theme: _themes.palette.theme(Brightness.light),

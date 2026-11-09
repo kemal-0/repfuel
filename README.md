@@ -1,4 +1,4 @@
-# custom_tracker
+# Personal Training Tracker
 
 A personal nutrition and training tracker for Android, built with Flutter. Everything is stored on the phone. There is no account and no server.
 

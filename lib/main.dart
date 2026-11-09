@@ -11,7 +11,7 @@ import 'package:openfoodfacts/openfoodfacts.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   OpenFoodAPIConfiguration.userAgent = UserAgent(
-    name: 'CaloryTracker',
+    name: 'PersonalTrainingTracker',
     url: 'https://github.com/your-account/custom_tracker',
   );
   OpenFoodAPIConfiguration.globalLanguages = [OpenFoodFactsLanguage.ENGLISH];
