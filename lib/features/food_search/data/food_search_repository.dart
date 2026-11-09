@@ -1,28 +1,12 @@
-import 'dart:async';
-
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/name_key.dart';
-import 'package:http/http.dart' as http;
 
 class FoodSearchRepository {
-  const FoodSearchRepository(this._api, this._source);
+  const FoodSearchRepository(this._source);
 
-  final OffApi _api;
   final AppDatabase _source;
-
-  Future<Food?> lookupBarcode(String barcode) async {
-    final cached = await _localByBarcode(barcode);
-    if (cached != null) return cached;
-
-    final remote = await _api.byBarcode(barcode);
-    if (remote == null) return null;
-    final stored = await cache(remote);
-    unawaited(_downloadImage(stored));
-    return stored;
-  }
 
   Future<List<Food>> searchLocal(String terms) async {
     final db = await _source.database;
@@ -142,27 +126,6 @@ class FoodSearchRepository {
       where: 'food_id = ?',
       whereArgs: [food.id],
     );
-  }
-
-  Future<void> _downloadImage(Food food) async {
-    final url = food.imageUrl;
-    if (url == null || food.id == null) return;
-    try {
-      final response = await http
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) return;
-      final name = await FoodImages.save(response.bodyBytes);
-      final db = await _source.database;
-      await db.update(
-        'foods',
-        {'image_path': name},
-        where: 'id = ?',
-        whereArgs: [food.id],
-      );
-    } catch (_) {
-      return;
-    }
   }
 
   Future<Food?> _localByBarcode(String barcode) async {

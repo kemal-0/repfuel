@@ -1,17 +1,9 @@
-import 'dart:async';
-
-import 'package:custom_tracker/features/food_search/barcode_scanner_page.dart';
 import 'package:custom_tracker/features/food_search/custom_food_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
-import 'package:custom_tracker/shared/net.dart';
-import 'package:custom_tracker/shared/nutrition_limits.dart';
 import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 class FoodSearchPage extends StatefulWidget {
   const FoodSearchPage({super.key});
@@ -21,18 +13,12 @@ class FoodSearchPage extends StatefulWidget {
 }
 
 class _FoodSearchPageState extends State<FoodSearchPage> {
-  static final _repository = FoodSearchRepository(
-    const OffApi(),
-    AppDatabase.instance,
-  );
+  static final _repository = FoodSearchRepository(AppDatabase.instance);
 
   final _controller = TextEditingController();
-  final _picker = ImagePicker();
 
   List<Food> _results = const [];
   List<Food> _recent = const [];
-  bool _loading = false;
-  String? _error;
 
   @override
   void initState() {
@@ -63,164 +49,6 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     setState(() => _results = results);
   }
 
-  Future<void> _chooseScanSource() async {
-    final source = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text('Scan a barcode'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera),
-              title: const Text('Camera'),
-              onTap: () => Navigator.of(context).pop('camera'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library),
-              title: const Text('Pick an image'),
-              onTap: () => Navigator.of(context).pop('gallery'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (source == null || !mounted) return;
-
-    final code = source == 'camera'
-        ? await _scanWithCamera()
-        : await _scanFromGallery();
-    if (code == null || !mounted) return;
-    await _lookup(code);
-  }
-
-  Future<String?> _scanWithCamera() => Navigator.of(context).push<String>(
-    MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
-  );
-
-  Future<String?> _scanFromGallery() async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return null;
-
-    setState(() => _loading = true);
-    final controller = MobileScannerController(
-      autoStart: false,
-      formats: const [
-        BarcodeFormat.ean13,
-        BarcodeFormat.ean8,
-        BarcodeFormat.upcA,
-        BarcodeFormat.upcE,
-      ],
-    );
-    try {
-      final capture = await controller.analyzeImage(picked.path);
-      final code = capture?.barcodes
-          .map((barcode) => barcode.rawValue)
-          .whereType<String>()
-          .where((value) => value.isNotEmpty)
-          .firstOrNull;
-      if (!mounted) return null;
-      setState(() => _loading = false);
-      if (code == null) {
-        setState(() => _error = 'No barcode found in that image.');
-      }
-      return code;
-    } catch (_) {
-      if (!mounted) return null;
-      setState(() {
-        _loading = false;
-        _error = 'Could not read that image.';
-      });
-      return null;
-    } finally {
-      await controller.dispose();
-    }
-  }
-
-  Future<void> _lookup(String code) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final food = await _repository.lookupBarcode(code);
-      if (!mounted) return;
-      setState(() => _loading = false);
-      if (food == null) {
-        setState(
-          () => _error =
-              'Barcode $code is not in Open Food Facts. '
-              'Create it as your own food.',
-        );
-        return;
-      }
-      if (isImplausibleEnergy(food.caloriesPer100g)) {
-        await _offerFix(food);
-        return;
-      }
-      Navigator.of(context).pop(food);
-    } on OfflineException {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'No internet connection.';
-      });
-    } on TimeoutException {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Open Food Facts took too long. Try again.';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Lookup failed. Try again.';
-      });
-    }
-  }
-
-  Future<void> _offerFix(Food food) async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('That number looks wrong'),
-        content: Text(
-          '${food.name} reports ${food.caloriesPer100g.round()} kcal per '
-          '100 g. Nothing edible goes above ${maxCaloriesPer100g.round()} - '
-          'pure fat is 900. Open Food Facts often stores kilojoules in the '
-          'calorie field, which would make this '
-          '${kilojoulesToKilocalories(food.caloriesPer100g).round()} kcal.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('anyway'),
-            child: const Text('Use anyway'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop('fix'),
-            child: const Text('Fix it'),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return;
-
-    if (choice == 'anyway') {
-      Navigator.of(context).pop(food);
-      return;
-    }
-
-    final fixed = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => CustomFoodPage(food: food)),
-    );
-    if (fixed == null || !mounted) return;
-    Navigator.of(context).pop(fixed);
-  }
-
   Future<void> _createCustom() async {
     final food = await Navigator.of(context).push<Food>(
       MaterialPageRoute(
@@ -238,19 +66,15 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
     final heading = query.isEmpty ? 'Recent' : 'My foods';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Add food'),
-        actions: [
-          IconButton(
-            onPressed: _chooseScanSource,
-            icon: const Icon(Icons.qr_code_scanner),
-            tooltip: 'Scan barcode',
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Add food')),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: FilledButton.icon(
             onPressed: _createCustom,
             icon: const Icon(Icons.add),
@@ -275,15 +99,6 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
               ),
             ),
           ),
-          if (_loading) const LinearProgressIndicator(),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
           Expanded(
             child: showing.isEmpty
                 ? Center(
@@ -291,7 +106,7 @@ class _FoodSearchPageState extends State<FoodSearchPage> {
                       padding: const EdgeInsets.all(32),
                       child: Text(
                         query.isEmpty
-                            ? 'Scan a barcode, take a photo, or create a food'
+                            ? 'Search your foods or create a new one'
                             : 'No match. Create it as your own food.',
                         textAlign: TextAlign.center,
                       ),

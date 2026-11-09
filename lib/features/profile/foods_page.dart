@@ -1,7 +1,6 @@
 import 'package:custom_tracker/features/food_ai/food_assistant_page.dart';
 import 'package:custom_tracker/features/food_search/custom_food_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/nutrition_limits.dart';
@@ -16,10 +15,7 @@ class FoodsPage extends StatefulWidget {
 }
 
 class _FoodsPageState extends State<FoodsPage> {
-  static final _repository = FoodSearchRepository(
-    const OffApi(),
-    AppDatabase.instance,
-  );
+  static final _repository = FoodSearchRepository(AppDatabase.instance);
 
   final _filter = TextEditingController();
 

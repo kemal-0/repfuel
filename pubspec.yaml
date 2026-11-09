@@ -37,8 +37,6 @@ dependencies:
   flutter_svg: ^2.3.0
   sqflite: ^2.4.3
   http: ^1.6.0
-  mobile_scanner: ^7.4.0
-  openfoodfacts: ^3.30.2
   path: ^1.9.1
   fl_chart: ^1.2.0
   shared_preferences: ^2.5.5

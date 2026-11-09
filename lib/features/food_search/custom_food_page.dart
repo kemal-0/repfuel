@@ -1,5 +1,4 @@
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
-import 'package:custom_tracker/features/food_search/data/off_api.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/food_images.dart';
@@ -20,10 +19,7 @@ class CustomFoodPage extends StatefulWidget {
 }
 
 class _CustomFoodPageState extends State<CustomFoodPage> {
-  static final _repository = FoodSearchRepository(
-    const OffApi(),
-    AppDatabase.instance,
-  );
+  static final _repository = FoodSearchRepository(AppDatabase.instance);
 
   final _formKey = GlobalKey<FormState>();
 
@@ -52,12 +48,50 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
 
   late FoodBasis _basis = widget.food?.basis ?? FoodBasis.grams;
   late String? _imagePath = widget.food?.imagePath;
+  late final String _baseline;
+  bool _dirty = false;
 
   static String _initial(double? value) {
     if (value == null || value == 0) return '';
     return value == value.roundToDouble()
         ? value.round().toString()
         : value.toString();
+  }
+
+  String get _signature => [
+    _nameController.text,
+    _brandController.text,
+    _referenceController.text,
+    _caloriesController.text,
+    _proteinController.text,
+    _carbsController.text,
+    _fatController.text,
+    _pieceController.text,
+    _basis.name,
+    _imagePath ?? '',
+  ].join('\n');
+
+  void _onEdit() {
+    final dirty = _signature != _baseline;
+    if (dirty != _dirty) setState(() => _dirty = dirty);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _baseline = _signature;
+    for (final controller in [
+      _nameController,
+      _brandController,
+      _referenceController,
+      _caloriesController,
+      _proteinController,
+      _carbsController,
+      _fatController,
+      _pieceController,
+    ]) {
+      controller.addListener(_onEdit);
+    }
   }
 
   @override
@@ -124,7 +158,9 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     );
     if (picked == null) return;
     final name = await FoodImages.save(await picked.readAsBytes());
-    if (mounted) setState(() => _imagePath = name);
+    if (!mounted) return;
+    setState(() => _imagePath = name);
+    _onEdit();
   }
 
   Future<void> _save() async {
@@ -191,8 +227,37 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     if (apply == true) await _repository.applyCorrection(food);
   }
 
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('This food has not been saved.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep editing'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_dirty,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _confirmLeave();
+    },
+    child: _buildForm(context),
+  );
+
+  Widget _buildForm(BuildContext context) {
     final theme = Theme.of(context);
     final editing = widget.food != null;
     final current = _per100(_caloriesController);
@@ -202,7 +267,12 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
       appBar: AppBar(title: Text(editing ? 'Edit food' : 'Custom food')),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: FilledButton(onPressed: _save, child: const Text('Save')),
         ),
       ),
