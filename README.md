@@ -8,6 +8,7 @@ A personal nutrition and training tracker for Android, built with Flutter. Every
 - Build your own food database, with photos and per-portion entry.
 - Log by grams, ounces, millilitres, litres, fluid ounces or pieces.
 - One-off text entries that stay out of the food database.
+- Take photos of your meals with the camera. They stay on the phone.
 - Logged entries keep their numbers if a food is later changed or deleted.
 - Copy a meal or a day, with undo.
 
@@ -40,12 +41,12 @@ Requests go straight from the phone to the provider you choose, using your own k
 | Feature | What is sent |
 | --- | --- |
 | Describe a meal | Your text, plus the id, name and brand of your saved foods |
-| Meal photo | The photo you took |
 | Ask about my foods | Your request, plus the id, name, brand and macros of your saved foods |
+| Estimate from a photo | That photo, resized to at most 1280 px |
 | Rate my day | A summary of that day |
 | Split import | The text you pasted |
 
-Running requests can be cancelled. Images in the food database are never sent. API keys are kept in secure storage and are never included in backups.
+Running requests can be cancelled. Food database images and photos attached to meals are never sent. API keys are kept in secure storage and are never included in backups.
 
 ## Building
 

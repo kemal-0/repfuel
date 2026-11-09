@@ -4,12 +4,13 @@ The app runs only on the phone. It has no backend.
 
 ## Local storage
 
-SQLite database `calory_tracker.db`, schema version 7:
+SQLite database `calory_tracker.db`, schema version 8:
 
 | Tables | Holds |
 | --- | --- |
 | `foods` | Food database, per 100 g or ml, with an optional local image |
 | `entries` | Logged food, with a snapshot of its nutrition |
+| `meal_photos` | Camera photos attached to a meal on a day |
 | `day_goals` | The target, mode and tolerance in force on each day |
 | `weights` | Weigh-ins |
 | `measurement_types`, `measurements` | Body measurements |
@@ -18,7 +19,7 @@ SQLite database `calory_tracker.db`, schema version 7:
 
 Other storage:
 
-- Food photos are files in the app's documents directory.
+- Food and meal photos are files in the app's documents directory.
 - Settings are in SharedPreferences.
 - AI API keys are in Android secure storage.
 

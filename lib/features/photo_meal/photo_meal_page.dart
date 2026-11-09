@@ -36,7 +36,8 @@ class _PhotoMealPageState extends State<PhotoMealPage> {
     final picked = await _picker.pickImage(
       source: source,
       maxWidth: 1280,
-      imageQuality: 85,
+      maxHeight: 1280,
+      imageQuality: 80,
     );
     if (picked == null || !mounted) return;
 

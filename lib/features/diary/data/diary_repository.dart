@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/meal_name.dart';
@@ -86,6 +89,13 @@ class DiaryItem {
     enteredAmount: enteredAmount,
     enteredUnit: enteredUnit,
   );
+}
+
+class MealPhoto {
+  const MealPhoto({required this.id, required this.imagePath});
+
+  final int id;
+  final String imagePath;
 }
 
 class MealGroup {
@@ -393,6 +403,40 @@ class DiaryRepository {
       [dayKey(from), dayKey(to)],
     );
     return (rows.first['n'] as int?) ?? 0;
+  }
+
+  Future<Map<String, List<MealPhoto>>> photosForDay(DateTime day) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'meal_photos',
+      where: 'day = ?',
+      whereArgs: [dayKey(day)],
+      orderBy: 'taken_at ASC, id ASC',
+    );
+    final photos = <String, List<MealPhoto>>{};
+    for (final row in rows) {
+      (photos[row['meal'] as String] ??= []).add(
+        MealPhoto(id: row['id'] as int, imagePath: row['image_path'] as String),
+      );
+    }
+    return photos;
+  }
+
+  Future<void> addMealPhoto(DateTime day, String meal, Uint8List bytes) async {
+    final name = await FoodImages.save(bytes);
+    final db = await _source.database;
+    await db.insert('meal_photos', {
+      'day': dayKey(day),
+      'meal': mealKey(meal),
+      'image_path': name,
+      'taken_at': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> removeMealPhoto(MealPhoto photo) async {
+    final db = await _source.database;
+    await db.delete('meal_photos', where: 'id = ?', whereArgs: [photo.id]);
+    await FoodImages.delete(photo.imagePath);
   }
 
   Future<int> remove(int id) async {

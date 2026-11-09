@@ -4,6 +4,8 @@ import 'package:custom_tracker/features/diary/text_entry_sheet.dart';
 import 'package:custom_tracker/features/food_ai/describe_meal_page.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
 import 'package:custom_tracker/features/food_search/food_search_page.dart';
+import 'package:custom_tracker/features/diary/meal_photo_capture.dart';
+import 'package:custom_tracker/features/diary/meal_photo_strip.dart';
 import 'package:custom_tracker/features/photo_meal/photo_meal_page.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -28,6 +30,7 @@ class _MealSheetState extends State<MealSheet> {
   static final _foods = FoodSearchRepository(AppDatabase.instance);
 
   List<DiaryItem> _items = const [];
+  List<MealPhoto> _photos = const [];
   bool _loading = true;
 
   @override
@@ -38,12 +41,14 @@ class _MealSheetState extends State<MealSheet> {
 
   Future<void> _load() async {
     final groups = await _repository.mealsForDay(widget.date);
+    final photos = await _repository.photosForDay(widget.date);
     if (!mounted) return;
     final group = groups
         .where((g) => mealKey(g.name) == mealKey(widget.meal))
         .firstOrNull;
     setState(() {
       _items = group?.items ?? const [];
+      _photos = photos[mealKey(widget.meal)] ?? const [];
       _loading = false;
     });
   }
@@ -114,13 +119,58 @@ class _MealSheetState extends State<MealSheet> {
     await _load();
   }
 
-  Future<void> _addPhoto() async {
+  Future<void> _choosePhoto() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Add a photo to this meal'),
+              subtitle: const Text('Stays on your phone'),
+              onTap: () => Navigator.of(context).pop('attach'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('Estimate food from a photo'),
+              subtitle: const Text('Sends the photo to AI'),
+              onTap: () => Navigator.of(context).pop('estimate'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == 'attach') await _takePhoto();
+    if (choice == 'estimate') await _estimateFromPhoto();
+  }
+
+  Future<void> _estimateFromPhoto() async {
     final logged = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => PhotoMealPage(date: widget.date, meal: widget.meal),
       ),
     );
     if (logged != true || !mounted) return;
+    await _load();
+  }
+
+  Future<void> _takePhoto() async {
+    try {
+      if (!await MealPhotoCapture.take(widget.date, widget.meal)) return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the camera.')),
+      );
+      return;
+    }
+    await _load();
+  }
+
+  Future<void> _deletePhoto(MealPhoto photo) async {
+    await _repository.removeMealPhoto(photo);
     await _load();
   }
 
@@ -210,7 +260,7 @@ class _MealSheetState extends State<MealSheet> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _addPhoto,
+                    onPressed: _choosePhoto,
                     icon: const Icon(Icons.photo_camera),
                     label: const Text('Photo'),
                   ),
@@ -239,6 +289,14 @@ class _MealSheetState extends State<MealSheet> {
             ? const Center(child: CircularProgressIndicator())
             : Column(
                 children: [
+                  if (_photos.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: MealPhotoStrip(
+                        photos: _photos,
+                        onDelete: _deletePhoto,
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,

@@ -93,6 +93,22 @@ void main() {
       expect((await diary.itemsForDay(source)).length, 1);
     });
 
+    test('photos belong to their meal and day', () async {
+      final db = await AppDatabase.instance.database;
+      await db.delete('meal_photos');
+      await db.insert('meal_photos', {
+        'day': '2026-03-02',
+        'meal': 'breakfast',
+        'image_path': 'a.jpg',
+        'taken_at': 1,
+      });
+      final photos = await diary.photosForDay(source);
+      expect(photos['breakfast']!.single.imagePath, 'a.jpg');
+      expect(await diary.photosForDay(target), isEmpty);
+      await diary.removeMealPhoto(photos['breakfast']!.single);
+      expect(await diary.photosForDay(source), isEmpty);
+    });
+
     test('today is not judged yet', () async {
       final now = DateTime.now();
       await diary.copyItems(await diary.itemsForDay(source), now);

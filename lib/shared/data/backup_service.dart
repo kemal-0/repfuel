@@ -30,7 +30,7 @@ class BackupException implements Exception {
 enum BackupSection {
   foods('Food database'),
   diary('Diary'),
-  images('Food images'),
+  images('Food and meal photos'),
   weights('Weights'),
   measurements('Measurements'),
   training('Training'),
@@ -210,6 +210,7 @@ class BackupService {
         if (sections.contains(BackupSection.diary)) {
           await txn.delete('entries', where: clause, whereArgs: args);
           await txn.delete('day_goals', where: clause, whereArgs: args);
+          await txn.delete('meal_photos', where: clause, whereArgs: args);
         }
         if (sections.contains(BackupSection.weights)) {
           await txn.delete('weights', where: clause, whereArgs: args);
@@ -247,6 +248,12 @@ class BackupService {
             );
           }
           restoredEntries = entries.length;
+        }
+
+        if (sections.contains(BackupSection.diary)) {
+          for (final row in table('meal_photos')) {
+            await txn.insert('meal_photos', {...row}..remove('id'));
+          }
         }
 
         if (sections.contains(BackupSection.weights)) {
@@ -562,6 +569,7 @@ class BackupService {
     if (diary) {
       payload['entries'] = await dated('entries');
       payload['day_goals'] = await dated('day_goals');
+      payload['meal_photos'] = await dated('meal_photos');
     }
     if (sections.contains(BackupSection.weights)) {
       payload['weights'] = await dated('weights');
@@ -584,8 +592,12 @@ class BackupService {
     final files = <String, String>{};
     if (images) {
       final dir = await FoodImages.directory();
-      for (final food in foods) {
-        final name = food['image_path'];
+      final owners = [
+        ...foods,
+        if (diary) ...(payload['meal_photos'] as List<Row>),
+      ];
+      for (final owner in owners) {
+        final name = owner['image_path'];
         if (name is! String || name.isEmpty || name != p.basename(name)) {
           continue;
         }
@@ -668,7 +680,7 @@ class BackupService {
       if (sections.contains(BackupSection.diary))
         'Diary: entries and daily goals $span are replaced (${count('entries')} entries in the file).',
       if (sections.contains(BackupSection.images) && images.isNotEmpty)
-        'Food images: ${images.length} images are added.',
+        'Photos: ${images.length} images are added.',
       if (sections.contains(BackupSection.weights))
         'Weights: weigh-ins $span are replaced (${count('weights')} in the file).',
       if (sections.contains(BackupSection.measurements))

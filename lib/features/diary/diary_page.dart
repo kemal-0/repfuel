@@ -8,6 +8,7 @@ import 'package:custom_tracker/shared/day_format.dart';
 import 'package:custom_tracker/shared/widgets/food_thumb.dart';
 import 'package:custom_tracker/features/diary/month_sheet.dart';
 import 'package:custom_tracker/features/photo_meal/data/meal_ai.dart';
+import 'package:custom_tracker/features/diary/meal_photo_strip.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
@@ -38,6 +39,7 @@ class _DiaryPageState extends State<DiaryPage> {
   int _tolerance = 5;
   Map<String, double> _micros = const {};
   Map<String, DayGoal> _weekGoals = const {};
+  Map<String, List<MealPhoto>> _photos = const {};
   bool _rating = false;
   bool _loading = true;
   bool _unlocked = false;
@@ -64,6 +66,7 @@ class _DiaryPageState extends State<DiaryPage> {
     final meals = await _repository.mealsForDay(_date);
     final totals = await _repository.totalsForDay(_date);
     final micros = await _repository.microsForDay(_date);
+    final photos = await _repository.photosForDay(_date);
     final weekGoals = await _repository.goalsBetween(
       _date.subtract(const Duration(days: 6)),
       _date,
@@ -83,6 +86,7 @@ class _DiaryPageState extends State<DiaryPage> {
       _totals = totals;
       _week = week;
       _micros = micros;
+      _photos = photos;
       _weekGoals = weekGoals;
       _loading = false;
     });
@@ -473,6 +477,7 @@ class _DiaryPageState extends State<DiaryPage> {
                       meal: meal,
                       editable: _isEditable,
                       dayCalories: _totals.calories,
+                      photos: _photos[mealKey(meal.name)] ?? const [],
                       onEdit: () => _openMeal(meal.name),
                       onCopy: () => _copy(meal.items),
                     ),
@@ -488,6 +493,7 @@ class _MealSection extends StatelessWidget {
     required this.meal,
     required this.editable,
     required this.dayCalories,
+    required this.photos,
     required this.onEdit,
     required this.onCopy,
   });
@@ -495,6 +501,7 @@ class _MealSection extends StatelessWidget {
   final MealGroup meal;
   final bool editable;
   final double dayCalories;
+  final List<MealPhoto> photos;
   final VoidCallback onEdit;
   final VoidCallback onCopy;
 
@@ -536,6 +543,11 @@ class _MealSection extends StatelessWidget {
         ],
       ),
       children: [
+        if (photos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: MealPhotoStrip(photos: photos),
+          ),
         for (final item in meal.items)
           ListTile(
             dense: true,

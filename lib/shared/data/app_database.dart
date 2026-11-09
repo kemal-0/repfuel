@@ -8,7 +8,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _fileName = 'calory_tracker.db';
-  static const _version = 7;
+  static const _version = 8;
 
   Future<Database>? _opening;
 
@@ -51,6 +51,7 @@ class AppDatabase {
 
     await _createEntries(db);
     await db.execute(_goalsSchema);
+    await db.execute(_mealPhotosSchema);
 
     await db.execute('''
       CREATE TABLE weights (
@@ -66,6 +67,16 @@ class AppDatabase {
     await _createTraining(db);
   }
 
+
+  static const _mealPhotosSchema = '''
+    CREATE TABLE meal_photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      day TEXT NOT NULL,
+      meal TEXT NOT NULL,
+      image_path TEXT NOT NULL,
+      taken_at INTEGER NOT NULL
+    )
+  ''';
 
   static const _goalsSchema = '''
     CREATE TABLE day_goals (
@@ -262,6 +273,7 @@ class AppDatabase {
     } else if (oldVersion < 6) {
       await migrateExerciseCatalog(db);
     }
+    if (oldVersion < 8) await db.execute(_mealPhotosSchema);
     if (oldVersion < 7) {
       await migrateFoodSnapshots(db);
     }

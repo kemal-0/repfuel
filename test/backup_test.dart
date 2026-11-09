@@ -73,6 +73,20 @@ void main() {
     return (await db.query(table)).length;
   }
 
+  test('diary exports include meal photo records', () async {
+    final db = await AppDatabase.instance.database;
+    await db.delete('meal_photos');
+    await db.insert('meal_photos', {
+      'day': '2026-03-02',
+      'meal': 'lunch',
+      'image_path': 'plate.jpg',
+      'taken_at': 1,
+    });
+    final data = dataOf(await export({BackupSection.diary}));
+    expect((data['meal_photos'] as List).single['meal'], 'lunch');
+    await db.delete('meal_photos');
+  });
+
   test('export contains only ticked sections', () async {
     final data = dataOf(await export({BackupSection.weights}));
     expect(data['format'], 4);
