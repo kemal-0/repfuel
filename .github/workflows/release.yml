@@ -23,6 +23,17 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
+      - name: Extract changelog section
+        run: |
+          awk -v v="$VERSION" '
+            /^## / { on = ($2 == v || $2 == "v" v); next }
+            on { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "CHANGELOG.md has no section for $VERSION"
+            exit 1
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -69,7 +80,7 @@ jobs:
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk "repfuel-$VERSION.apk"
           gh release create "$GITHUB_REF_NAME" "repfuel-$VERSION.apk" \
-            --title "Repfuel $VERSION" --generate-notes
+            --title "Repfuel $VERSION" --notes-file release-notes.md
 
       - name: Remove signing key
         if: always()

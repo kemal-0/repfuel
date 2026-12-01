@@ -1,3 +1,4 @@
+import 'package:custom_tracker/shared/changelog.dart';
 import 'package:custom_tracker/shared/update_checker.dart';
 import 'package:flutter/material.dart';
 
@@ -75,10 +76,26 @@ class _UpdatesSectionState extends State<UpdatesSection> {
             UpdateChecker.setAutoEnabled(value);
           },
         ),
-        OutlinedButton.icon(
-          onPressed: _checking ? null : _check,
-          icon: const Icon(Icons.system_update),
-          label: Text(_checking ? 'Checking…' : 'Check now'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _checking ? null : _check,
+                icon: const Icon(Icons.system_update),
+                label: Text(_checking ? 'Checking…' : 'Check now'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ChangelogPage()),
+                ),
+                icon: const Icon(Icons.history),
+                label: const Text('Changelog'),
+              ),
+            ),
+          ],
         ),
         if (_status != null)
           Padding(

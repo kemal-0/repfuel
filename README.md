@@ -90,6 +90,8 @@ Run the tests one file at a time, because the test files share a database:
 flutter test -j 1
 ```
 
+To release, bump `version` in `pubspec.yaml`, add a section for it to [CHANGELOG.md](CHANGELOG.md) and push a matching tag such as `v1.0.2`. The release workflow checks both, runs the tests, builds a signed APK and publishes the changelog section as the release notes. The app shows the same notes before updating and once after.
+
 Release builds are signed with `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists, and with the debug key otherwise. That file and the keystore are not tracked.
 
 See [docs/infra.md](docs/infra.md) for how data is stored.

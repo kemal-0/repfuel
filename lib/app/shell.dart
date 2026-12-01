@@ -7,6 +7,7 @@ import 'package:custom_tracker/features/profile/profile_page.dart';
 import 'package:custom_tracker/features/statistics/statistics_page.dart';
 import 'package:custom_tracker/features/training/training_page.dart';
 import 'package:custom_tracker/features/training/workout_page.dart';
+import 'package:custom_tracker/shared/changelog.dart';
 import 'package:custom_tracker/shared/update_checker.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
@@ -38,11 +39,13 @@ class _AppShellState extends State<AppShell> {
     _listenToWidgets();
     coachMarkRequests.addListener(_showIntro);
     if (widget.showIntro) {
+      Changelog.markSeen();
       WidgetsBinding.instance.addPostFrameCallback((_) => _showIntro());
     } else {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => UpdateChecker.checkInBackground(context),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await Changelog.showIfUpdated(context);
+        if (mounted) await UpdateChecker.checkInBackground(context);
+      });
     }
   }
 
