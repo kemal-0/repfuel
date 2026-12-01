@@ -319,3 +319,47 @@ class _Request {
   final Map<String, Object?>? schema;
   final bool fast;
 }
+
+enum KeyCheck { valid, invalid, unreachable }
+
+typedef KeyChecker = Future<KeyCheck> Function(AiProvider provider, String key);
+
+class AiKeys {
+  static KeyChecker check = _check;
+
+  static Future<KeyCheck> _check(AiProvider provider, String key) async {
+    final client = http.Client();
+    try {
+      final response = await switch (provider) {
+        AiProvider.claude => client.get(
+          Uri.parse('https://api.anthropic.com/v1/models?limit=1'),
+          headers: {'x-api-key': key, 'anthropic-version': '2023-06-01'},
+        ),
+        AiProvider.openai => client.get(
+          Uri.parse('https://api.openai.com/v1/models'),
+          headers: {'Authorization': 'Bearer $key'},
+        ),
+      }.timeout(const Duration(seconds: 20));
+      return switch (response.statusCode) {
+        200 || 429 => KeyCheck.valid,
+        401 || 403 => KeyCheck.invalid,
+        _ => KeyCheck.unreachable,
+      };
+    } catch (_) {
+      return KeyCheck.unreachable;
+    } finally {
+      client.close();
+    }
+  }
+
+  static String? problem(KeyCheck result, AiProvider provider) =>
+      switch (result) {
+        KeyCheck.valid => null,
+        KeyCheck.invalid =>
+          '${provider.label} rejected this key. Check that it is copied '
+              'in full.',
+        KeyCheck.unreachable =>
+          'Could not reach ${provider.label} to check the key. '
+              'Check your connection and try again.',
+      };
+}

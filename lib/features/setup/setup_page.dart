@@ -4,6 +4,7 @@ import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/setup/energy.dart';
 import 'package:custom_tracker/features/weight/data/weight_repository.dart';
+import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
@@ -64,6 +65,8 @@ class _SetupPageState extends State<SetupPage> {
   bool _attempted = false;
   bool _saving = false;
   bool _keyVisible = false;
+  bool _checkingKey = false;
+  String? _keyError;
   bool _targetEdited = false;
   Sex _sex = Sex.male;
   ActivityLevel _activity = ActivityLevel.moderate;
@@ -169,7 +172,28 @@ class _SetupPageState extends State<SetupPage> {
 
   Future<void> _finish({required bool withKey}) async {
     if (_saving) return;
+    FocusScope.of(context).unfocus();
     setState(() => _saving = true);
+    final key = _key.text.trim();
+    if (withKey && key.isNotEmpty) {
+      setState(() {
+        _checkingKey = true;
+        _keyError = null;
+      });
+      final problem = AiKeys.problem(
+        await AiKeys.check(_provider, key),
+        _provider,
+      );
+      if (!mounted) return;
+      setState(() => _checkingKey = false);
+      if (problem != null) {
+        setState(() {
+          _saving = false;
+          _keyError = problem;
+        });
+        return;
+      }
+    }
     if (!_goalsValid) {
       setState(() {
         _saving = false;
@@ -186,11 +210,9 @@ class _SetupPageState extends State<SetupPage> {
     await _settings.setLengthUnit(_length);
     final kg = _kg;
     if (kg != null) {
-      await WeightRepository(
-        AppDatabase.instance,
-      ).log(WeightEntry(kg: kg, loggedAt: DateTime.now()));
+      await WeightRepository(AppDatabase.instance)
+          .log(WeightEntry(kg: kg, loggedAt: DateTime.now()));
     }
-    final key = _key.text.trim();
     if (withKey && key.isNotEmpty) {
       await _settings.setAiProvider(_provider);
       await _settings.setAiKey(_provider, key);
@@ -243,9 +265,17 @@ class _SetupPageState extends State<SetupPage> {
         ),
       ),
       const SizedBox(height: 20),
-      const _Feature('📸', 'Snap your plate', 'AI names every food and estimates it.'),
+      const _Feature(
+        '📸',
+        'Snap your plate',
+        'AI names every food and estimates it.',
+      ),
       const _Feature('🥣', 'Presets', 'Your usual oat bowl in one tap.'),
-      const _Feature('🏋️', 'Live workouts', 'Rest timer, last numbers, full summary.'),
+      const _Feature(
+        '🏋️',
+        'Live workouts',
+        'Rest timer, last numbers, full summary.',
+      ),
       const _Feature('🔒', 'Yours only', 'Everything stays on this phone.'),
     ],
   );
@@ -416,9 +446,7 @@ class _SetupPageState extends State<SetupPage> {
           GradientCard(
             child: Row(
               children: [
-                Expanded(
-                  child: _Stat('Resting burn', '${bmr.round()}', 'BMR'),
-                ),
+                Expanded(child: _Stat('Resting burn', '${bmr.round()}', 'BMR')),
                 Expanded(
                   child: _Stat(
                     'Daily burn',
@@ -427,11 +455,7 @@ class _SetupPageState extends State<SetupPage> {
                   ),
                 ),
                 Expanded(
-                  child: _Stat(
-                    'Your target',
-                    '${target ?? '-'}',
-                    _mode.label,
-                  ),
+                  child: _Stat('Your target', '${target ?? '-'}', _mode.label),
                 ),
               ],
             ),
@@ -533,18 +557,27 @@ class _SetupPageState extends State<SetupPage> {
         ],
         selected: {_provider},
         showSelectedIcon: false,
-        onSelectionChanged: (selection) =>
-            setState(() => _provider = selection.first),
+        onSelectionChanged: (selection) => setState(() {
+          _provider = selection.first;
+          _keyError = null;
+        }),
       ),
       const SizedBox(height: 12),
       TextField(
         controller: _key,
+        onChanged: (_) {
+          if (_keyError != null) setState(() => _keyError = null);
+        },
         obscureText: !_keyVisible,
         autocorrect: false,
         enableSuggestions: false,
         decoration: InputDecoration(
           labelText: '${_provider.label} API key',
-          helperText: 'Get one at ${_provider.keyHost}',
+          helperText:
+              'Get one at ${_provider.keyHost}. '
+              'We check it before saving.',
+          errorText: _keyError,
+          errorMaxLines: 3,
           suffixIcon: IconButton(
             onPressed: () => setState(() => _keyVisible = !_keyVisible),
             icon: Icon(_keyVisible ? Icons.visibility_off : Icons.visibility),
@@ -631,16 +664,16 @@ class _SetupPageState extends State<SetupPage> {
                   const Spacer(),
                   if (last)
                     TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => _finish(withKey: false),
+                      onPressed: _saving ? null : () => _finish(withKey: false),
                       child: const Text('Skip'),
                     ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving ? null : _next,
                     child: Text(
-                      last
+                      _checkingKey
+                          ? 'Checking key…'
+                          : last
                           ? 'Finish'
                           : _step == 0
                           ? "Let's go"
@@ -743,9 +776,7 @@ class _ChoiceCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: vertical
-              ? Column(children: content)
-              : Row(children: content),
+          child: vertical ? Column(children: content) : Row(children: content),
         ),
       ),
     );

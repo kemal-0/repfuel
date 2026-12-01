@@ -1,6 +1,7 @@
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/setup/energy.dart';
 import 'package:custom_tracker/features/setup/setup_page.dart';
+import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
@@ -26,6 +27,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+    AiKeys.check = (_, _) async => KeyCheck.valid;
     final db = await AppDatabase.instance.database;
     await db.delete('entries');
     await db.delete('foods');
@@ -197,6 +199,21 @@ void main() {
       expect(await settings.calorieTarget(), 2000);
       expect(await settings.goalMode(), GoalMode.maintain);
       expect(await settings.setupDone(), isTrue);
+    });
+
+    testWidgets('a rejected key keeps you on the AI step', (tester) async {
+      AiKeys.check = (_, _) async => KeyCheck.invalid;
+      await open(tester);
+      await tap(tester, "Let's go");
+      await tap(tester, 'Next');
+      await tap(tester, 'Next');
+      await tester.enterText(find.byType(TextField), 'sk-wrong');
+      await tap(tester, 'Finish');
+
+      expect(find.text('shell'), findsNothing);
+      expect(find.textContaining('rejected this key'), findsOneWidget);
+      expect(await settings.aiKey(AiProvider.claude), isNull);
+      expect(await tester.runAsync(settings.setupDone), isFalse);
     });
 
     testWidgets('skipping AI saves goals but no key', (tester) async {

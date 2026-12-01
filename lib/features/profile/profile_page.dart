@@ -8,6 +8,7 @@ import 'package:custom_tracker/features/profile/export_page.dart';
 import 'package:custom_tracker/features/presets/preset_pages.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
 import 'package:custom_tracker/features/profile/meal_names_page.dart';
+import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
@@ -54,6 +55,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
   bool _loading = true;
   bool _keyVisible = false;
+  final _keyStatus = <AiProvider, KeyCheck?>{};
+  final _checkingKey = <AiProvider>{};
   bool _busy = false;
   Timer? _goalsTimer;
   Timer? _aiTimer;
@@ -209,10 +212,31 @@ class _ProfilePageState extends State<ProfilePage> {
     _stashProvider();
     await _settings.setAiProvider(_provider);
     for (final provider in AiProvider.values) {
-      await _settings.setAiKey(provider, _aiKeys[provider] ?? '');
+      await _commitKey(provider);
       await _settings.setAiModel(provider, _aiModels[provider] ?? '');
       await _settings.setAiFastModel(provider, _aiFastModels[provider] ?? '');
     }
+  }
+
+  Future<void> _commitKey(AiProvider provider) async {
+    final key = _aiKeys[provider] ?? '';
+    if (key == (await _settings.aiKey(provider) ?? '')) return;
+    if (key.isEmpty) {
+      await _settings.setAiKey(provider, '');
+      if (mounted) setState(() => _keyStatus.remove(provider));
+      return;
+    }
+    if (mounted) setState(() => _checkingKey.add(provider));
+    final result = await AiKeys.check(provider, key);
+    final current = (_aiKeys[provider] ?? '') == key;
+    if (current && result == KeyCheck.valid) {
+      await _settings.setAiKey(provider, key);
+    }
+    if (!mounted) return;
+    setState(() {
+      _checkingKey.remove(provider);
+      if (current) _keyStatus[provider] = result;
+    });
   }
 
   Future<String?> _askPassphrase(String title, String helper) {
@@ -322,9 +346,9 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _toast(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message) => ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -529,7 +553,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.bookmarks_outlined),
                       title: const Text('Meal presets'),
-                      subtitle: const Text('Meals you always make the same way'),
+                      subtitle: const Text(
+                        'Meals you always make the same way',
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const PresetsPage()),
@@ -628,13 +654,30 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _keyController,
-                      onChanged: (_) => _scheduleAi(),
+                      onChanged: (_) {
+                        setState(() => _keyStatus.remove(_provider));
+                        _scheduleAi();
+                      },
                       obscureText: !_keyVisible,
                       autocorrect: false,
                       enableSuggestions: false,
                       decoration: InputDecoration(
                         labelText: '${_provider.label} API key',
                         border: const OutlineInputBorder(),
+                        helperText: _checkingKey.contains(_provider)
+                            ? 'Checking the key…'
+                            : _keyStatus[_provider] == KeyCheck.valid
+                            ? 'Key works and is saved ✓'
+                            : null,
+                        errorText: switch (_keyStatus[_provider]) {
+                          final KeyCheck result =>
+                            AiKeys.problem(result, _provider) == null
+                                ? null
+                                : '${AiKeys.problem(result, _provider)} '
+                                      'Not saved.',
+                          null => null,
+                        },
+                        errorMaxLines: 3,
                         suffixIcon: IconButton(
                           onPressed: () =>
                               setState(() => _keyVisible = !_keyVisible),
@@ -712,12 +755,7 @@ class _GoalRange extends StatelessWidget {
     final theme = Theme.of(context);
     if (target == null || tolerance == null) return const SizedBox.shrink();
     final (low, high) = goalRange(
-      DayGoal(
-        calories: target!,
-        protein: 0,
-        mode: mode,
-        tolerance: tolerance!,
-      ),
+      DayGoal(calories: target!, protein: 0, mode: mode, tolerance: tolerance!),
     );
     return Container(
       padding: const EdgeInsets.all(12),
