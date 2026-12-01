@@ -1,10 +1,15 @@
+import 'package:custom_tracker/app/brand.dart';
 import 'package:custom_tracker/app/shell.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/setup/energy.dart';
+import 'package:custom_tracker/features/weight/data/weight_repository.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:custom_tracker/shared/units.dart';
+import 'package:custom_tracker/shared/widgets/playful.dart';
 import 'package:flutter/material.dart';
 
 String? validateCalorieTarget(String text) {
@@ -44,8 +49,12 @@ class SetupPage extends StatefulWidget {
 class _SetupPageState extends State<SetupPage> {
   static final _settings = SettingsStore.instance;
   static const _steps = 4;
-  static const _goalsStep = 1;
+  static const _bodyStep = 1;
+  static const _goalsStep = 2;
 
+  final _age = TextEditingController();
+  final _height = TextEditingController();
+  final _weightField = TextEditingController();
   final _target = TextEditingController(text: '2000');
   final _protein = TextEditingController();
   final _tolerance = TextEditingController(text: '5');
@@ -55,6 +64,9 @@ class _SetupPageState extends State<SetupPage> {
   bool _attempted = false;
   bool _saving = false;
   bool _keyVisible = false;
+  bool _targetEdited = false;
+  Sex _sex = Sex.male;
+  ActivityLevel _activity = ActivityLevel.moderate;
   GoalMode _mode = GoalMode.maintain;
   WeightUnit _weight = WeightUnit.kg;
   LengthUnit _length = LengthUnit.cm;
@@ -62,19 +74,78 @@ class _SetupPageState extends State<SetupPage> {
 
   @override
   void dispose() {
-    _target.dispose();
-    _protein.dispose();
-    _tolerance.dispose();
-    _key.dispose();
+    for (final controller in [
+      _age,
+      _height,
+      _weightField,
+      _target,
+      _protein,
+      _tolerance,
+      _key,
+    ]) {
+      controller.dispose();
+    }
     super.dispose();
   }
+
+  double? _number(TextEditingController controller) =>
+      double.tryParse(controller.text.trim().replaceAll(',', '.'));
+
+  double? get _kg {
+    final value = _number(_weightField);
+    if (value == null) return null;
+    final kg = value * _weight.kilograms;
+    return kg >= 25 && kg <= 400 ? kg : null;
+  }
+
+  double? get _cm {
+    final value = _number(_height);
+    if (value == null) return null;
+    final cm = value * _length.centimetres;
+    return cm >= 100 && cm <= 250 ? cm : null;
+  }
+
+  int? get _years {
+    final value = int.tryParse(_age.text.trim());
+    return value != null && value >= 13 && value <= 100 ? value : null;
+  }
+
+  double? get _bmr {
+    final kg = _kg;
+    final cm = _cm;
+    final age = _years;
+    if (kg == null || cm == null || age == null) return null;
+    return mifflinStJeor(sex: _sex, kg: kg, cm: cm, age: age);
+  }
+
+  bool get _bodyEmpty =>
+      _age.text.trim().isEmpty &&
+      _height.text.trim().isEmpty &&
+      _weightField.text.trim().isEmpty;
+
+  bool get _bodyValid => _bodyEmpty || _bmr != null;
 
   bool get _goalsValid =>
       validateCalorieTarget(_target.text) == null &&
       validateProteinTarget(_protein.text) == null &&
       validateTolerance(_tolerance.text) == null;
 
+  void _applySuggestion() {
+    final bmr = _bmr;
+    if (bmr == null || _targetEdited) return;
+    _target.text = suggestedCalories(
+      bmr: bmr,
+      activity: _activity,
+      mode: _mode,
+    ).toString();
+    _protein.text = suggestedProtein(kg: _kg!, mode: _mode).toString();
+  }
+
   void _next() {
+    if (_step == _bodyStep && !_bodyValid) {
+      setState(() => _attempted = true);
+      return;
+    }
     if (_step == _goalsStep && !_goalsValid) {
       setState(() => _attempted = true);
       return;
@@ -84,7 +155,11 @@ class _SetupPageState extends State<SetupPage> {
       return;
     }
     FocusScope.of(context).unfocus();
-    setState(() => _step++);
+    setState(() {
+      _attempted = false;
+      if (_step == _bodyStep) _applySuggestion();
+      _step++;
+    });
   }
 
   void _back() {
@@ -109,6 +184,12 @@ class _SetupPageState extends State<SetupPage> {
     await _settings.setGoalTolerance(int.parse(_tolerance.text.trim()));
     await _settings.setWeightUnit(_weight);
     await _settings.setLengthUnit(_length);
+    final kg = _kg;
+    if (kg != null) {
+      await WeightRepository(
+        AppDatabase.instance,
+      ).log(WeightEntry(kg: kg, loggedAt: DateTime.now()));
+    }
     final key = _key.text.trim();
     if (withKey && key.isNotEmpty) {
       await _settings.setAiProvider(_provider);
@@ -135,120 +216,313 @@ class _SetupPageState extends State<SetupPage> {
   }
 
   Widget _welcome(ThemeData theme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      GradientCard(
+        padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('🥑 🏋️ 📈', style: TextStyle(fontSize: 40)),
+            const SizedBox(height: 20),
+            Text(
+              "Let's get you\nset up",
+              style: theme.textTheme.displaySmall?.copyWith(
+                color: Colors.white,
+                height: 1.05,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Two minutes, and your targets are tuned to you.',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 20),
+      const _Feature('📸', 'Snap your plate', 'AI names every food and estimates it.'),
+      const _Feature('🥣', 'Presets', 'Your usual oat bowl in one tap.'),
+      const _Feature('🏋️', 'Live workouts', 'Rest timer, last numbers, full summary.'),
+      const _Feature('🔒', 'Yours only', 'Everything stays on this phone.'),
+    ],
+  );
+
+  Widget _body(ThemeData theme) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Welcome', style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 12),
+      Text('About you', style: theme.textTheme.headlineMedium),
+      const SizedBox(height: 6),
       Text(
-        'Log meals and workouts, and follow your progress. '
-        'Everything stays on this phone.',
-        style: theme.textTheme.bodyLarge,
-      ),
-      const SizedBox(height: 12),
-      Text(
-        'A few quick questions set up your targets. '
-        'You can change them later in Profile.',
+        'Used to work out how much energy you burn. Leave empty to set '
+        'targets by hand.',
         style: theme.textTheme.bodyMedium,
       ),
+      const SizedBox(height: 20),
+      Row(
+        children: [
+          Expanded(
+            child: SegmentedButton<WeightUnit>(
+              segments: [
+                for (final unit in WeightUnit.values)
+                  ButtonSegment(value: unit, label: Text(unit.label)),
+              ],
+              selected: {_weight},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) =>
+                  setState(() => _weight = selection.first),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SegmentedButton<LengthUnit>(
+              segments: [
+                for (final unit in LengthUnit.values)
+                  ButtonSegment(value: unit, label: Text(unit.label)),
+              ],
+              selected: {_length},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) =>
+                  setState(() => _length = selection.first),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          for (final (sex, label, emoji) in const [
+            (Sex.male, 'Male', '👨'),
+            (Sex.female, 'Female', '👩'),
+          ]) ...[
+            if (sex == Sex.female) const SizedBox(width: 12),
+            Expanded(
+              child: _ChoiceCard(
+                emoji: emoji,
+                label: label,
+                selected: _sex == sex,
+                onTap: () => setState(() => _sex = sex),
+              ),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _age,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Age',
+                errorText: _attempted && _years == null && !_bodyEmpty
+                    ? '13–100'
+                    : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _height,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Height',
+                suffixText: _length.label,
+                errorText: _attempted && _cm == null && !_bodyEmpty
+                    ? 'Check'
+                    : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _weightField,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Weight',
+                suffixText: _weight.label,
+                errorText: _attempted && _kg == null && !_bodyEmpty
+                    ? 'Check'
+                    : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      Text('How active are you?', style: theme.textTheme.titleMedium),
+      const SizedBox(height: 8),
+      for (final level in ActivityLevel.values)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _ChoiceCard(
+            emoji: level.emoji,
+            label: level.label,
+            detail: level.detail,
+            selected: _activity == level,
+            onTap: () => setState(() => _activity = level),
+          ),
+        ),
     ],
   );
 
-  Widget _goals(ThemeData theme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Goals', style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _target,
-        keyboardType: TextInputType.number,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: 'Daily calorie target',
-          suffixText: 'kcal',
-          border: const OutlineInputBorder(),
-          errorText: _attempted ? validateCalorieTarget(_target.text) : null,
+  Widget _goals(ThemeData theme) {
+    final bmr = _bmr;
+    final brand = Brand.of(context);
+    final target = int.tryParse(_target.text.trim());
+    final tolerance = int.tryParse(_tolerance.text.trim());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text("What's the goal?", style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            for (final (mode, emoji) in const [
+              (GoalMode.cut, '🔥'),
+              (GoalMode.maintain, '⚖️'),
+              (GoalMode.bulk, '💪'),
+            ]) ...[
+              if (mode != GoalMode.cut) const SizedBox(width: 10),
+              Expanded(
+                child: _ChoiceCard(
+                  emoji: emoji,
+                  label: mode.label,
+                  selected: _mode == mode,
+                  vertical: true,
+                  onTap: () => setState(() {
+                    _mode = mode;
+                    _applySuggestion();
+                  }),
+                ),
+              ),
+            ],
+          ],
         ),
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _protein,
-        keyboardType: TextInputType.number,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: 'Daily protein target (optional)',
-          suffixText: 'g',
-          border: const OutlineInputBorder(),
-          errorText: _attempted ? validateProteinTarget(_protein.text) : null,
+        const SizedBox(height: 16),
+        if (bmr != null)
+          GradientCard(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _Stat('Resting burn', '${bmr.round()}', 'BMR'),
+                ),
+                Expanded(
+                  child: _Stat(
+                    'Daily burn',
+                    '${(bmr * _activity.factor).round()}',
+                    _activity.label,
+                  ),
+                ),
+                Expanded(
+                  child: _Stat(
+                    'Your target',
+                    '${target ?? '-'}',
+                    _mode.label,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _target,
+          keyboardType: TextInputType.number,
+          style: theme.textTheme.titleLarge,
+          onChanged: (_) => setState(() => _targetEdited = true),
+          decoration: InputDecoration(
+            labelText: 'Daily calorie target',
+            suffixText: 'kcal',
+            helperText: bmr == null
+                ? 'Fill in About you for a personal suggestion'
+                : 'Suggested from your numbers. Change it if you like.',
+            errorText: _attempted ? validateCalorieTarget(_target.text) : null,
+          ),
         ),
-      ),
-      const SizedBox(height: 16),
-      SegmentedButton<GoalMode>(
-        segments: [
-          for (final mode in GoalMode.values)
-            ButtonSegment(value: mode, label: Text(mode.label)),
-        ],
-        selected: {_mode},
-        onSelectionChanged: (selection) =>
-            setState(() => _mode = selection.first),
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _tolerance,
-        keyboardType: TextInputType.number,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: 'Calorie tolerance',
-          helperText: 'How far from the target still counts as met',
-          suffixText: '%',
-          border: const OutlineInputBorder(),
-          errorText: _attempted ? validateTolerance(_tolerance.text) : null,
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _protein,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Protein (optional)',
+                  suffixText: 'g',
+                  errorText: _attempted
+                      ? validateProteinTarget(_protein.text)
+                      : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _tolerance,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Tolerance',
+                  suffixText: '%',
+                  errorText: _attempted
+                      ? validateTolerance(_tolerance.text)
+                      : null,
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-    ],
-  );
-
-  Widget _units(ThemeData theme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Units', style: theme.textTheme.headlineSmall),
-      const SizedBox(height: 16),
-      Text('Weight', style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      SegmentedButton<WeightUnit>(
-        segments: [
-          for (final unit in WeightUnit.values)
-            ButtonSegment(value: unit, label: Text(unit.label)),
+        if (target != null && tolerance != null) ...[
+          const SizedBox(height: 12),
+          Builder(
+            builder: (context) {
+              final (low, high) = goalRange(
+                DayGoal(
+                  calories: target,
+                  protein: 0,
+                  mode: _mode,
+                  tolerance: tolerance,
+                ),
+              );
+              return Text(
+                '🎯 A day counts as met between ${low.round()} and '
+                '${high.round()} kcal.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: brand.success,
+                  fontWeight: FontWeight.w600,
+                ),
+              );
+            },
+          ),
         ],
-        selected: {_weight},
-        showSelectedIcon: false,
-        onSelectionChanged: (selection) =>
-            setState(() => _weight = selection.first),
-      ),
-      const SizedBox(height: 24),
-      Text('Length', style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      SegmentedButton<LengthUnit>(
-        segments: [
-          for (final unit in LengthUnit.values)
-            ButtonSegment(value: unit, label: Text(unit.label)),
-        ],
-        selected: {_length},
-        showSelectedIcon: false,
-        onSelectionChanged: (selection) =>
-            setState(() => _length = selection.first),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _ai(ThemeData theme) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('AI assistant (optional)', style: theme.textTheme.headlineSmall),
+      Text('Your AI helper', style: theme.textTheme.headlineMedium),
+      const SizedBox(height: 4),
+      Text('Optional', style: theme.textTheme.labelLarge),
       const SizedBox(height: 12),
       Text(
-        'Add an API key to log meals from a description or photo. '
-        'Requests go straight to the provider and are billed to your own '
-        'account.',
+        'With an API key you can photograph a meal, describe it in words, '
+        'or fill a new food in one tap. Requests go straight to the '
+        'provider and are billed to your own account.',
         style: theme.textTheme.bodyMedium,
       ),
       const SizedBox(height: 16),
@@ -271,7 +545,6 @@ class _SetupPageState extends State<SetupPage> {
         decoration: InputDecoration(
           labelText: '${_provider.label} API key',
           helperText: 'Get one at ${_provider.keyHost}',
-          border: const OutlineInputBorder(),
           suffixIcon: IconButton(
             onPressed: () => setState(() => _keyVisible = !_keyVisible),
             icon: Icon(_keyVisible ? Icons.visibility_off : Icons.visibility),
@@ -290,12 +563,26 @@ class _SetupPageState extends State<SetupPage> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
               child: Row(
                 children: [
+                  for (var i = 0; i < _steps; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      margin: const EdgeInsets.only(right: 6),
+                      width: i == _step ? 28 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: i <= _step
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  const SizedBox(width: 8),
                   Text(
                     'Step ${_step + 1} of $_steps',
-                    style: theme.textTheme.labelLarge,
+                    style: theme.textTheme.labelMedium,
                   ),
                   const Spacer(),
                   TextButton(
@@ -305,25 +592,35 @@ class _SetupPageState extends State<SetupPage> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: LinearProgressIndicator(value: (_step + 1) / _steps),
-            ),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.all(16),
-                child: switch (_step) {
-                  0 => _welcome(theme),
-                  1 => _goals(theme),
-                  2 => _units(theme),
-                  _ => _ai(theme),
-                },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0.06, 0),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  key: ValueKey(_step),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(20),
+                  child: switch (_step) {
+                    0 => _welcome(theme),
+                    1 => _body(theme),
+                    2 => _goals(theme),
+                    _ => _ai(theme),
+                  },
+                ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Row(
                 children: [
                   if (_step > 0)
@@ -342,7 +639,13 @@ class _SetupPageState extends State<SetupPage> {
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving ? null : _next,
-                    child: Text(last ? 'Finish' : 'Next'),
+                    child: Text(
+                      last
+                          ? 'Finish'
+                          : _step == 0
+                          ? "Let's go"
+                          : 'Next',
+                    ),
                   ),
                 ],
               ),
@@ -350,6 +653,133 @@ class _SetupPageState extends State<SetupPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _Feature extends StatelessWidget {
+  const _Feature(this.emoji, this.title, this.detail);
+
+  final String emoji;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          EmojiBadge(emoji, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleMedium),
+                Text(detail, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({
+    required this.emoji,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.detail,
+    this.vertical = false,
+  });
+
+  final String emoji;
+  final String label;
+  final String? detail;
+  final bool selected;
+  final bool vertical;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final content = [
+      Text(emoji, style: const TextStyle(fontSize: 26)),
+      SizedBox(width: vertical ? 0 : 12, height: vertical ? 6 : 0),
+      if (vertical)
+        Text(label, style: theme.textTheme.titleSmall)
+      else
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: theme.textTheme.titleSmall),
+              if (detail != null)
+                Text(detail!, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+    ];
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.12)
+            : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? 2 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: vertical
+              ? Column(children: content)
+              : Row(children: content),
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.label, this.value, this.caption);
+
+  final String label;
+  final String value;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final white = Colors.white.withValues(alpha: 0.85);
+    return Column(
+      children: [
+        Text(label, style: theme.textTheme.labelSmall?.copyWith(color: white)),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        Text(
+          caption,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall?.copyWith(color: white),
+        ),
+      ],
     );
   }
 }

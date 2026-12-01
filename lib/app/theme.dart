@@ -1,3 +1,4 @@
+import 'package:custom_tracker/app/brand.dart';
 import 'package:flutter/material.dart';
 
 class _Tones {
@@ -31,6 +32,102 @@ class _Tones {
 }
 
 enum AppPalette {
+  mango(
+    'Mango',
+    _Tones(
+      primary: Color(0xFFF2542D),
+      onPrimary: Color(0xFFFFFFFF),
+      secondary: Color(0xFF8A5A44),
+      tertiary: Color(0xFF7A4DE8),
+      surface: Color(0xFFFFFAF5),
+      low: Color(0xFFFFF1E6),
+      mid: Color(0xFFFCE9DA),
+      high: Color(0xFFF7DFCC),
+      onSurface: Color(0xFF26160F),
+      variant: Color(0xFF6E564B),
+      outline: Color(0xFFA38C80),
+      outlineVariant: Color(0xFFF0DCCD),
+    ),
+    _Tones(
+      primary: Color(0xFFFF8A65),
+      onPrimary: Color(0xFF3A1206),
+      secondary: Color(0xFFD9B4A3),
+      tertiary: Color(0xFFB79CFF),
+      surface: Color(0xFF17110E),
+      low: Color(0xFF211814),
+      mid: Color(0xFF2A1F1A),
+      high: Color(0xFF342721),
+      onSurface: Color(0xFFF7EAE3),
+      variant: Color(0xFFC2ABA0),
+      outline: Color(0xFF8C7569),
+      outlineVariant: Color(0xFF3E302A),
+    ),
+    Color(0xFFFF2E7E),
+  ),
+  lagoon(
+    'Lagoon',
+    _Tones(
+      primary: Color(0xFF1463FF),
+      onPrimary: Color(0xFFFFFFFF),
+      secondary: Color(0xFF4F6687),
+      tertiary: Color(0xFFFF7A1A),
+      surface: Color(0xFFF7FAFF),
+      low: Color(0xFFEDF3FF),
+      mid: Color(0xFFE4ECFB),
+      high: Color(0xFFD9E3F6),
+      onSurface: Color(0xFF101A2B),
+      variant: Color(0xFF4D5B71),
+      outline: Color(0xFF8393AB),
+      outlineVariant: Color(0xFFD6E0F0),
+    ),
+    _Tones(
+      primary: Color(0xFF7FA8FF),
+      onPrimary: Color(0xFF071B45),
+      secondary: Color(0xFFA9BAD6),
+      tertiary: Color(0xFFFFAE73),
+      surface: Color(0xFF0D121C),
+      low: Color(0xFF131A27),
+      mid: Color(0xFF192232),
+      high: Color(0xFF212B3D),
+      onSurface: Color(0xFFE6EDF9),
+      variant: Color(0xFFA3B0C6),
+      outline: Color(0xFF6B7891),
+      outlineVariant: Color(0xFF283349),
+    ),
+    Color(0xFF00C9A7),
+  ),
+  berry(
+    'Berry',
+    _Tones(
+      primary: Color(0xFF7B3FF2),
+      onPrimary: Color(0xFFFFFFFF),
+      secondary: Color(0xFF6B5A86),
+      tertiary: Color(0xFF00A58E),
+      surface: Color(0xFFFCF9FF),
+      low: Color(0xFFF4EEFF),
+      mid: Color(0xFFEDE5FC),
+      high: Color(0xFFE4DAF7),
+      onSurface: Color(0xFF1D1530),
+      variant: Color(0xFF5E5373),
+      outline: Color(0xFF9688AD),
+      outlineVariant: Color(0xFFE3D9F5),
+    ),
+    _Tones(
+      primary: Color(0xFFB79CFF),
+      onPrimary: Color(0xFF250B5C),
+      secondary: Color(0xFFC5B8DB),
+      tertiary: Color(0xFF5FD9C3),
+      surface: Color(0xFF130F1C),
+      low: Color(0xFF1A1526),
+      mid: Color(0xFF221B31),
+      high: Color(0xFF2B233D),
+      onSurface: Color(0xFFEFE9FA),
+      variant: Color(0xFFB4A9C9),
+      outline: Color(0xFF7C7092),
+      outlineVariant: Color(0xFF342B48),
+    ),
+    Color(0xFFFF4D8D),
+  ),
   graphite(
     'Graphite',
     _Tones(
@@ -61,6 +158,7 @@ enum AppPalette {
       outline: Color(0xFF74777D),
       outlineVariant: Color(0xFF33363A),
     ),
+    Color(0xFF8A6A2F),
   ),
   forest(
     'Forest',
@@ -92,6 +190,7 @@ enum AppPalette {
       outline: Color(0xFF6F7973),
       outlineVariant: Color(0xFF2F3833),
     ),
+    Color(0xFF6FA86B),
   ),
   clay(
     'Clay',
@@ -123,6 +222,7 @@ enum AppPalette {
       outline: Color(0xFF7E746C),
       outlineVariant: Color(0xFF3A322B),
     ),
+    Color(0xFFE0913A),
   ),
   harbor(
     'Harbor',
@@ -154,13 +254,15 @@ enum AppPalette {
       outline: Color(0xFF6E7783),
       outlineVariant: Color(0xFF2E353E),
     ),
+    Color(0xFF3E9BB5),
   );
 
-  const AppPalette(this.label, this._light, this._dark);
+  const AppPalette(this.label, this._light, this._dark, this.accent);
 
   final String label;
   final _Tones _light;
   final _Tones _dark;
+  final Color accent;
 
   Color swatch(Brightness brightness) =>
       (brightness == Brightness.dark ? _dark : _light).primary;
@@ -201,11 +303,36 @@ enum AppPalette {
     );
 
     final corners = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(14),
     );
+    final base = ThemeData(brightness: brightness).textTheme;
+    TextStyle? bold(TextStyle? style, FontWeight weight, [double? spacing]) =>
+        style?.copyWith(fontWeight: weight, letterSpacing: spacing);
 
     return ThemeData(
       colorScheme: scheme,
+      extensions: [
+        Brand(
+          gradient: [tones.primary, accent],
+          onGradient: Colors.white,
+          protein: dark ? const Color(0xFFFF8A80) : const Color(0xFFE5484D),
+          carbs: dark ? const Color(0xFFFFD166) : const Color(0xFFE09B00),
+          fat: dark ? const Color(0xFF6EE7D2) : const Color(0xFF0FA58C),
+          success: dark ? const Color(0xFF7CE38B) : const Color(0xFF1F9D45),
+        ),
+      ],
+      textTheme: base.copyWith(
+        displayLarge: bold(base.displayLarge, FontWeight.w800, -1.5),
+        displayMedium: bold(base.displayMedium, FontWeight.w800, -1),
+        displaySmall: bold(base.displaySmall, FontWeight.w800, -0.5),
+        headlineLarge: bold(base.headlineLarge, FontWeight.w800, -0.5),
+        headlineMedium: bold(base.headlineMedium, FontWeight.w800, -0.5),
+        headlineSmall: bold(base.headlineSmall, FontWeight.w700),
+        titleLarge: bold(base.titleLarge, FontWeight.w700),
+        titleMedium: bold(base.titleMedium, FontWeight.w700),
+        titleSmall: bold(base.titleSmall, FontWeight.w600),
+        labelLarge: bold(base.labelLarge, FontWeight.w700),
+      ),
       scaffoldBackgroundColor: tones.surface,
       dividerTheme: DividerThemeData(color: tones.outlineVariant, space: 1),
       appBarTheme: AppBarTheme(
@@ -213,10 +340,22 @@ enum AppPalette {
         foregroundColor: tones.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
+        titleTextStyle: bold(base.titleLarge, FontWeight.w800)?.copyWith(
+          color: tones.onSurface,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: const StadiumBorder(),
+        side: BorderSide(color: tones.outlineVariant),
+        selectedColor: tint(tones.primary),
+        labelStyle: TextStyle(color: tones.onSurface),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: tones.surface,
-        indicatorColor: scheme.secondaryContainer,
+        indicatorColor: tint(tones.primary),
         elevation: 0,
         height: 64,
       ),
@@ -225,19 +364,23 @@ enum AppPalette {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: tones.outlineVariant),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: tones.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: tones.surface,
         modalBackgroundColor: tones.surface,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -246,17 +389,24 @@ enum AppPalette {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: tones.primary,
         foregroundColor: tones.onPrimary,
-        elevation: 1,
-        highlightElevation: 1,
+        elevation: 3,
+        highlightElevation: 6,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(shape: corners),
+        style: FilledButton.styleFrom(
+          shape: corners,
+          minimumSize: const Size(64, 48),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(shape: corners),
+        style: OutlinedButton.styleFrom(
+          shape: corners,
+          minimumSize: const Size(64, 48),
+        ),
       ),
     );
   }

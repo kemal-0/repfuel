@@ -33,7 +33,7 @@ class ThemeController extends ChangeNotifier {
   static const _kDarkTo = 'theme_dark_to';
 
   AppThemeMode _mode = AppThemeMode.system;
-  AppPalette _palette = AppPalette.graphite;
+  AppPalette _palette = AppPalette.mango;
   int _darkFrom = 20 * 60;
   int _darkTo = 7 * 60;
   Timer? _timer;
@@ -61,7 +61,7 @@ class ThemeController extends ChangeNotifier {
     );
     _palette = AppPalette.values.firstWhere(
       (palette) => palette.name == prefs.getString(_kPalette),
-      orElse: () => AppPalette.graphite,
+      orElse: () => AppPalette.mango,
     );
     _darkFrom = prefs.getInt(_kDarkFrom) ?? _darkFrom;
     _darkTo = prefs.getInt(_kDarkTo) ?? _darkTo;

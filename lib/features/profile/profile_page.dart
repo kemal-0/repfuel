@@ -5,7 +5,9 @@ import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/profile/appearance_section.dart';
 import 'package:custom_tracker/features/profile/export_page.dart';
+import 'package:custom_tracker/features/presets/preset_pages.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
+import 'package:custom_tracker/features/profile/meal_names_page.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/backup_service.dart';
@@ -33,6 +35,9 @@ class _ProfilePageState extends State<ProfilePage> {
   final _toleranceController = TextEditingController();
   final _keyController = TextEditingController();
   final _modelController = TextEditingController();
+  final _fastModelController = TextEditingController();
+  final _restController = TextEditingController();
+  final _unsplashController = TextEditingController();
 
   GoalMode _goalMode = GoalMode.maintain;
   bool _volumeTracking = true;
@@ -44,6 +49,8 @@ class _ProfilePageState extends State<ProfilePage> {
   AiProvider _provider = AiProvider.claude;
   Map<AiProvider, String> _aiKeys = {};
   Map<AiProvider, String> _aiModels = {};
+  Map<AiProvider, String> _aiFastModels = {};
+  String? _restError;
 
   bool _loading = true;
   bool _keyVisible = false;
@@ -67,6 +74,9 @@ class _ProfilePageState extends State<ProfilePage> {
     _toleranceController.dispose();
     _keyController.dispose();
     _modelController.dispose();
+    _fastModelController.dispose();
+    _restController.dispose();
+    _unsplashController.dispose();
     super.dispose();
   }
 
@@ -81,10 +91,14 @@ class _ProfilePageState extends State<ProfilePage> {
     final provider = await _settings.aiProvider();
     final keys = <AiProvider, String>{};
     final models = <AiProvider, String>{};
+    final fastModels = <AiProvider, String>{};
     for (final candidate in AiProvider.values) {
       keys[candidate] = await _settings.aiKey(candidate) ?? '';
       models[candidate] = await _settings.aiModel(candidate);
+      fastModels[candidate] = await _settings.aiFastModel(candidate);
     }
+    final rest = await _settings.restDayCalories();
+    final unsplash = await _settings.unsplashKey();
     if (!mounted) return;
     setState(() {
       _targetController.text = target.toString();
@@ -99,8 +113,12 @@ class _ProfilePageState extends State<ProfilePage> {
       _provider = provider;
       _aiKeys = keys;
       _aiModels = models;
+      _aiFastModels = fastModels;
       _keyController.text = keys[provider]!;
       _modelController.text = models[provider]!;
+      _fastModelController.text = fastModels[provider]!;
+      _restController.text = rest?.toString() ?? '';
+      _unsplashController.text = unsplash ?? '';
       _loading = false;
     });
   }
@@ -122,6 +140,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _stashProvider() {
     _aiKeys[_provider] = _keyController.text.trim();
     _aiModels[_provider] = _modelController.text.trim();
+    _aiFastModels[_provider] = _fastModelController.text.trim();
   }
 
   void _switchProvider(AiProvider provider) {
@@ -130,6 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _provider = provider;
       _keyController.text = _aiKeys[provider] ?? '';
       _modelController.text = _aiModels[provider] ?? '';
+      _fastModelController.text = _aiFastModels[provider] ?? '';
       _keyVisible = false;
     });
     _commitAi();
@@ -153,6 +173,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final goalText = _goalController.text.trim().replaceAll(',', '.');
     final goal = goalText.isEmpty ? null : double.tryParse(goalText);
     final goalKg = goal == null ? null : Units.toKg(goal);
+    final restText = _restController.text.trim();
+    final rest = restText.isEmpty ? null : int.tryParse(restText);
 
     setState(() {
       _targetError = target == null || target < 500 || target > 20000
@@ -168,12 +190,17 @@ class _ProfilePageState extends State<ProfilePage> {
           goalText.isNotEmpty && (goalKg == null || goalKg <= 0 || goalKg > 500)
           ? 'Enter a valid weight'
           : null;
+      _restError =
+          restText.isNotEmpty && (rest == null || rest < 500 || rest > 20000)
+          ? 'Enter 500 to 20000, or leave empty'
+          : null;
     });
 
     if (_targetError == null) await _settings.setCalorieTarget(target!);
     if (_proteinError == null) await _settings.setProteinTarget(protein!);
     if (_goalError == null) await _settings.setGoalWeight(goalKg);
     if (_toleranceError == null) await _settings.setGoalTolerance(tolerance!);
+    if (_restError == null) await _settings.setRestDayCalories(rest);
     await _settings.setGoalMode(_goalMode);
     await DiaryRepository(AppDatabase.instance).refreshGoal(DateTime.now());
   }
@@ -184,6 +211,7 @@ class _ProfilePageState extends State<ProfilePage> {
     for (final provider in AiProvider.values) {
       await _settings.setAiKey(provider, _aiKeys[provider] ?? '');
       await _settings.setAiModel(provider, _aiModels[provider] ?? '');
+      await _settings.setAiFastModel(provider, _aiFastModels[provider] ?? '');
     }
   }
 
@@ -317,7 +345,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     TextField(
                       controller: _targetController,
-                      onChanged: (_) => _scheduleGoals(),
+                      onChanged: (_) {
+                        setState(() {});
+                        _scheduleGoals();
+                      },
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: 'Daily calorie target',
@@ -367,7 +398,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: _toleranceController,
-                      onChanged: (_) => _scheduleGoals(),
+                      onChanged: (_) {
+                        setState(() {});
+                        _scheduleGoals();
+                      },
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: 'Calorie tolerance',
@@ -375,6 +409,26 @@ class _ProfilePageState extends State<ProfilePage> {
                             'How far from the target still counts as met',
                         errorText: _toleranceError,
                         suffixText: '%',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _GoalRange(
+                      target: int.tryParse(_targetController.text.trim()),
+                      tolerance: int.tryParse(_toleranceController.text.trim()),
+                      mode: _goalMode,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _restController,
+                      onChanged: (_) => _scheduleGoals(),
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Rest day target (optional)',
+                        helperText:
+                            'Used on days without exercises in your split',
+                        errorText: _restError,
+                        suffixText: 'kcal',
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -471,6 +525,47 @@ class _ProfilePageState extends State<ProfilePage> {
                         MaterialPageRoute(builder: (_) => const FoodsPage()),
                       ),
                     ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.bookmarks_outlined),
+                      title: const Text('Meal presets'),
+                      subtitle: const Text('Meals you always make the same way'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const PresetsPage()),
+                      ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.restaurant_menu),
+                      title: const Text('Meals'),
+                      subtitle: const Text(
+                        'Names offered when you log, in your order',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const MealNamesPage(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _unsplashController,
+                      onChanged: (value) => _settings.setUnsplashKey(value),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Unsplash access key (optional)',
+                        helperText:
+                            'Lets you pick food photos from Unsplash. Create a '
+                            'free app at unsplash.com/developers and paste its '
+                            'Access Key (not the Secret key).',
+                        helperMaxLines: 3,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -505,6 +600,28 @@ class _ProfilePageState extends State<ProfilePage> {
                       decoration: InputDecoration(
                         labelText: 'Model',
                         hintText: _provider.defaultModel,
+                        helperText:
+                            'Exact model ID, lowercase with dashes, as listed '
+                            'at ${_provider.modelsUrl}. Leave empty for '
+                            '${_provider.defaultModel}.',
+                        helperMaxLines: 3,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _fastModelController,
+                      onChanged: (_) => _scheduleAi(),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: 'Fast model',
+                        hintText: _provider.defaultFastModel,
+                        helperText:
+                            'A cheaper model for filling in food values. '
+                            'Same ID format. Leave empty for '
+                            '${_provider.defaultFastModel}.',
+                        helperMaxLines: 3,
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -575,6 +692,66 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 32),
               ],
             ),
+    );
+  }
+}
+
+class _GoalRange extends StatelessWidget {
+  const _GoalRange({
+    required this.target,
+    required this.tolerance,
+    required this.mode,
+  });
+
+  final int? target;
+  final int? tolerance;
+  final GoalMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (target == null || tolerance == null) return const SizedBox.shrink();
+    final (low, high) = goalRange(
+      DayGoal(
+        calories: target!,
+        protein: 0,
+        mode: mode,
+        tolerance: tolerance!,
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.track_changes, color: theme.colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(text: 'A day counts as met between '),
+                  TextSpan(
+                    text: '${low.round()} and ${high.round()} kcal',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(
+                    text: switch (mode) {
+                      GoalMode.cut => '. Under target is fine while cutting.',
+                      GoalMode.bulk => '. Over target is fine while bulking.',
+                      GoalMode.maintain => '.',
+                    },
+                  ),
+                ],
+              ),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

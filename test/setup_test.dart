@@ -1,4 +1,5 @@
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
+import 'package:custom_tracker/features/setup/energy.dart';
 import 'package:custom_tracker/features/setup/setup_page.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -67,6 +68,24 @@ void main() {
     });
   });
 
+  group('energy', () {
+    test('Mifflin-St Jeor', () {
+      expect(mifflinStJeor(sex: Sex.male, kg: 80, cm: 180, age: 30), 1780);
+      expect(mifflinStJeor(sex: Sex.female, kg: 60, cm: 165, age: 30), 1320.25);
+    });
+
+    test('goal shifts the suggestion', () {
+      int at(GoalMode mode) => suggestedCalories(
+        bmr: 1780,
+        activity: ActivityLevel.moderate,
+        mode: mode,
+      );
+      expect(at(GoalMode.maintain), 2760);
+      expect(at(GoalMode.cut), lessThan(at(GoalMode.maintain)));
+      expect(at(GoalMode.bulk), greaterThan(at(GoalMode.maintain)));
+    });
+  });
+
   group('validation', () {
     test('calorie target', () {
       expect(validateCalorieTarget('499'), isNotNull);
@@ -109,16 +128,16 @@ void main() {
 
     testWidgets('finishing saves the chosen values', (tester) async {
       await open(tester);
-      await tap(tester, 'Next');
-
-      await tester.enterText(find.byType(TextField).at(0), '2600');
-      await tester.enterText(find.byType(TextField).at(1), '160');
-      await tester.enterText(find.byType(TextField).at(2), '8');
-      await tap(tester, 'Bulk');
-      await tap(tester, 'Next');
+      await tap(tester, "Let's go");
 
       await tap(tester, 'lb');
       await tap(tester, 'in');
+      await tap(tester, 'Next');
+
+      await tap(tester, 'Bulk');
+      await tester.enterText(find.byType(TextField).at(0), '2600');
+      await tester.enterText(find.byType(TextField).at(1), '160');
+      await tester.enterText(find.byType(TextField).at(2), '8');
       await tap(tester, 'Next');
 
       await tap(tester, 'OpenAI');
@@ -137,14 +156,37 @@ void main() {
       expect(await settings.setupDone(), isTrue);
     });
 
+    testWidgets('body stats suggest a target from BMR', (tester) async {
+      await open(tester);
+      await tap(tester, "Let's go");
+      await tester.enterText(find.byType(TextField).at(0), '30');
+      await tester.enterText(find.byType(TextField).at(1), '180');
+      await tester.enterText(find.byType(TextField).at(2), '80');
+      await tap(tester, 'Mostly sitting');
+      await tap(tester, 'Next');
+
+      final bmr = mifflinStJeor(sex: Sex.male, kg: 80, cm: 180, age: 30);
+      final expected = suggestedCalories(
+        bmr: bmr,
+        activity: ActivityLevel.sedentary,
+        mode: GoalMode.maintain,
+      );
+      expect(find.text('$expected'), findsWidgets);
+      await tap(tester, 'Next');
+      await tap(tester, 'Skip');
+      expect(await settings.calorieTarget(), expected);
+      expect(await settings.proteinTarget(), 144);
+    });
+
     testWidgets('invalid goals block Next and show errors', (tester) async {
       await open(tester);
+      await tap(tester, "Let's go");
       await tap(tester, 'Next');
       await tester.enterText(find.byType(TextField).at(0), '100');
       await tap(tester, 'Next');
 
       expect(find.text('Enter a number from 500 to 20000'), findsOneWidget);
-      expect(find.text('Step 2 of 4'), findsOneWidget);
+      expect(find.text('Step 3 of 4'), findsOneWidget);
     });
 
     testWidgets('skipping the wizard keeps defaults', (tester) async {
@@ -159,9 +201,9 @@ void main() {
 
     testWidgets('skipping AI saves goals but no key', (tester) async {
       await open(tester);
+      await tap(tester, "Let's go");
       await tap(tester, 'Next');
       await tester.enterText(find.byType(TextField).at(0), '2300');
-      await tap(tester, 'Next');
       await tap(tester, 'Next');
       await tester.enterText(find.byType(TextField), 'sk-test');
       await tap(tester, 'Skip');
