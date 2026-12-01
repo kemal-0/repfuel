@@ -1,52 +1,73 @@
 # Repfuel
 
-A personal nutrition and training tracker for Android, built with Flutter. Everything is stored on the phone. There is no account and no server.
+A playful Android app for people who lift: it logs meals with AI-estimated macros, runs your training split set by set, and tracks your progress with a daily ring.
+
+Everything stays on your phone. There is no account, no server and no ads. AI is optional and uses your own Claude or OpenAI key.
+
+<p align="center">
+  <img src="docs/images/01-diary.png" width="260" alt="Diary with the daily calorie ring">
+  <img src="docs/images/02-ai.png" width="260" alt="AI photo estimate labelling each food">
+  <img src="docs/images/03-workout.png" width="260" alt="Guided workout, one set at a time">
+</p>
+<p align="center">
+  <img src="docs/images/04-summary.png" width="260" alt="Workout summary">
+  <img src="docs/images/05-stats.png" width="260" alt="Weight trend and streaks">
+  <img src="docs/images/06-widgets.png" width="260" alt="Home screen widgets">
+</p>
+
+## Install
+
+Download the latest APK from [Releases](../../releases) and open it on your phone. Android may ask you to allow installs from your browser or file manager.
 
 ## Features
 
 **Food**
-- Build your own food database, with photos and per-portion entry.
-- Log by grams, ounces, millilitres, litres, fluid ounces or pieces.
-- One-off text entries that stay out of the food database.
-- Take photos of your meals with the camera. They stay on the phone.
-- Logged entries keep their numbers if a food is later changed or deleted.
-- Copy a meal or a day, with undo.
+- Your own food database with photos, categories, cup weights and variants such as raw and cooked.
+- Log in grams, ounces, millilitres, cups, spoons or pieces. Switching units converts the amount.
+- Meal presets you can tweak each time you log them.
+- Meals sorted by time, with meal names and order you choose.
+- Micronutrients on every food, filled by AI or by hand.
+- Entries keep their numbers even if a food is changed or deleted later.
 
-**AI (optional, bring your own Claude or OpenAI key)**
-- Describe a meal in text or photograph it, then review everything before it is logged.
-- Ask about your food database and approve each proposed add, update or delete.
-- Rate my day, and turn a pasted split into a program.
+**AI (optional, bring your own key)**
+- Photograph a meal or describe it, or both. Each food is labelled on the photo, then you review everything before it is logged.
+- Fill in a new food from its name or a photo, using a cheaper, faster model.
+- Ask about your food database and approve each add, edit or delete.
+- Rate your day, and turn a pasted split into a program.
 
 **Goals**
-- Calorie and protein targets with Cut, Maintain or Bulk and a tolerance.
-- Calendar marks for each day, and goal and logging streaks.
+- Calorie and protein targets with cut, maintain or bulk, and a suggested target from your height, weight, age and activity.
+- Adjust the target for a single day, or set a lower one for rest days.
+- Calendar marks, goal and logging streaks, and small celebrations when you hit a target.
 
 **Training**
-- Weekly split with weighted, bodyweight, isometric and distance exercises. A day with no exercises is a rest day.
-- Guided workouts, one set at a time, with a rest timer and notification.
-- Split text import, past workout logging and per-exercise history.
-- Daily and average volume for each exercise type.
+- Weekly split with weighted, bodyweight, timed and distance exercises.
+- Guided workouts with a rest timer, hold-to-repeat buttons and suggested weights for each exercise.
+- A summary when you finish: time, rest, volume and how it compares to the same workout on average. Save it or discard it.
+- Shows over the lock screen during a workout.
+- History per exercise, with edit and delete.
 
 **Tracking and data**
-- Weight trend with goal projection and body measurements.
+- Weight trend with a goal date, plus body measurements.
 - kg or lb, cm or inches.
-- Two home screen widgets for today's workout and today's diet.
-- Light, dark, scheduled or system theme with several palettes.
-- Manual backups with a choice of data and date range, optionally encrypted.
+- Home screen widgets for today's workout and today's food.
+- Several colour palettes, light and dark.
+- Backups you export yourself, optionally encrypted.
 
 ## AI and privacy
 
-Requests go straight from the phone to the provider you choose, using your own key.
+Requests go straight from your phone to the provider you pick, using your own key. Nothing goes through a server of ours.
 
 | Feature | What is sent |
 | --- | --- |
-| Describe a meal | Your text, plus the id, name and brand of your saved foods |
-| Ask about my foods | Your request, plus the id, name, brand and macros of your saved foods |
-| Estimate from a photo | That photo, resized to at most 1280 px |
+| Estimate a meal | Your photos (resized to at most 1280 px) and text, plus the names and macros of your saved foods |
+| Fill in a food | The food's name, or its photo |
+| Ask about my foods | Your request, plus the names and macros of your saved foods |
 | Rate my day | A summary of that day |
 | Split import | The text you pasted |
+| Saving a key | A request that lists the provider's models, to check the key works |
 
-Running requests can be cancelled. Food database images and photos attached to meals are never sent. API keys are kept in secure storage and are never included in backups.
+Requests can be cancelled. Keys are kept in Android secure storage, are never included in backups, and need your fingerprint, face or screen lock to be shown in full.
 
 ## Building
 
@@ -57,15 +78,25 @@ flutter pub get
 flutter run
 ```
 
-Run tests one at a time, because the test files share a database:
+Run the tests one file at a time, because the test files share a database:
 
 ```
 flutter test -j 1
 ```
 
-Release builds use `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists, and the debug key otherwise. That file is not tracked.
+Release builds are signed with `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists, and with the debug key otherwise. That file and the keystore are not tracked.
 
-See [docs/infra.md](docs/infra.md) for storage details.
+### Demo data
+
+`tool/demo_main.dart` fills a fresh install with two weeks of meals, weigh-ins and workouts. The screenshots above were made with it.
+
+```
+flutter run --release -t tool/demo_main.dart
+```
+
+Add `--dart-define=DEMO_FINISHED=true` to also log a finished workout for today. Use it on an emulator or a spare phone, not on your own data.
+
+See [docs/infra.md](docs/infra.md) for how data is stored.
 
 ## License
 

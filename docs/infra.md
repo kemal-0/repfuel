@@ -4,32 +4,33 @@ The app runs only on the phone. It has no backend.
 
 ## Local storage
 
-SQLite database `calory_tracker.db`, schema version 8:
+SQLite database `calory_tracker.db`, schema version 9:
 
 | Tables | Holds |
 | --- | --- |
-| `foods` | Food database, per 100 g or ml, with an optional local image |
-| `entries` | Logged food, with a snapshot of its nutrition |
-| `meal_photos` | Camera photos attached to a meal on a day |
-| `day_goals` | The target, mode and tolerance in force on each day |
+| `foods` | Food database, per 100 g or ml, with category, cup weight, an optional local image and raw/cooked style variants (`parent_id`, `variant`) |
+| `entries` | Logged food, with a snapshot of its nutrition and where it came from (AI, preset) |
+| `presets`, `preset_items` | Saved meals |
+| `day_goals` | The target, mode and tolerance in force on each day, and whether that day was adjusted by hand |
 | `weights` | Weigh-ins |
 | `measurement_types`, `measurements` | Body measurements |
 | `program`, `program_days` | The weekly split |
 | `exercise_defs`, `exercises`, `set_logs` | Exercise catalog, slots on each day, logged sets |
+| `workouts` | Each workout's start, end, rest time and whether it was saved |
 
 Other storage:
 
-- Food and meal photos are files in the app's documents directory.
+- Food images are files in the app's documents directory.
 - Settings are in SharedPreferences.
-- AI API keys are in Android secure storage.
+- AI and Unsplash keys are in Android secure storage.
 
-Hit or miss for a day is derived from its entries and its `day_goals` row. A rest day is derived from a day having no exercises.
+Hit or miss for a day is derived from its entries and its `day_goals` row. A day with no exercises in the split is a rest day.
 
 ## Backups
 
 Backups are manual files that you export and keep yourself. The app does not upload them anywhere.
 
-- Format 4 is a zip containing `data.json` and an `images/` folder.
+- Format 5 is a zip containing `data.json` and an `images/` folder.
 - You choose which data to include and an optional date range.
 - Android's automatic cloud backup is turned off, so the database only leaves the phone in a file you export.
 - Encryption is optional: AES-256-GCM with a PBKDF2 key from your passphrase.
@@ -42,12 +43,15 @@ The app makes requests only for these features:
 
 | Service | Used for |
 | --- | --- |
+| Anthropic or OpenAI | AI features and checking a key before it is saved, only with your own key |
+| Unsplash | Picking food photos and checking the key, only with your own key |
 | OpenFoodFacts | Product images for foods added before barcode scanning was removed |
-| Anthropic or OpenAI | AI features, only with your own key |
 
-Each request checks connectivity first and has a timeout. AI requests time out after 90 seconds.
+AI requests time out after 90 seconds and retry up to three times on connection errors and busy responses.
 
 ## Android integrations
 
-- `flutter_local_notifications` schedules the rest alert. The full-screen option needs the alarm and full-screen permissions on recent Android versions, and only takes over the screen while the phone is locked or the screen is off. The app is allowed over the lock screen only when opened by that alert.
-- `home_widget` provides the workout and diet widgets. They refresh when the app is opened or resumed. Between refreshes they switch to the new day's plan and an empty diet line after midnight.
+- `flutter_local_notifications` schedules the rest alert. The full-screen option needs the alarm and full-screen permissions on recent Android versions, and only takes over the screen while the phone is locked or the screen is off.
+- During a workout, and on its summary, the app can show over the lock screen. It stops once you leave the workout and the screen turns off or you switch apps.
+- `home_widget` provides the workout and food widgets. They refresh when the app is opened or resumed, and switch to the new day's plan after midnight.
+- `local_auth` asks for fingerprint, face or the screen lock before a full API key is shown.

@@ -18,6 +18,7 @@ import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
@@ -35,11 +36,14 @@ Future<void> main() async {
   await app.main();
 }
 
-const _photo = '/sdcard/Android/data/io.github.kemal0.repfuel/files/meal.jpg';
-
 Future<void> _reveal() async {
   final themes = ThemeController.instance;
   await themes.load();
+  final folder = await getExternalStorageDirectory();
+  final photo = File('${folder!.path}/meal.jpg');
+  while (!photo.existsSync()) {
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
   MealDraftItem item(
     String name,
     double grams,
@@ -80,7 +84,7 @@ Future<void> _reveal() async {
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: themes.palette.theme(Brightness.dark),
-      home: RevealPage(photos: [File(_photo)], items: items),
+      home: RevealPage(photos: [photo], items: items),
     ),
   );
 }
