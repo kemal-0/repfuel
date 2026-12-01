@@ -165,7 +165,7 @@ class BackupService {
       unpacked = await Isolate.run(() => _unpack(bytes, passphrase));
     } catch (_) {
       throw BackupException(
-        'That file is not a Personal Training Tracker backup.',
+        'That file is not a Repfuel backup.',
       );
     }
     final error = unpacked.error;
@@ -803,7 +803,7 @@ class BackupService {
     if (legacy) {
       if (doc['foods'] is! List) {
         throw BackupException(
-          'That file is not a Personal Training Tracker backup.',
+          'That file is not a Repfuel backup.',
         );
       }
       sections = {
@@ -953,7 +953,7 @@ Future<Uint8List> _pack(_PackJob job) async {
 
 Future<_Unpacked> _unpack(List<int> bytes, String passphrase) async {
   const notBackup = _Unpacked.fail(
-    'That file is not a Personal Training Tracker backup.',
+    'That file is not a Repfuel backup.',
   );
   List<int> content = bytes;
 

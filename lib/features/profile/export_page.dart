@@ -101,7 +101,7 @@ class _ExportPageState extends State<ExportPage> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          text: 'Personal Training Tracker backup',
+          text: 'Repfuel backup',
         ),
       );
     } catch (e) {
