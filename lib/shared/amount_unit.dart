@@ -30,6 +30,9 @@ enum AmountUnit {
   final String label;
   final double factor;
 
+  String labelFor(double amount) =>
+      this == pieces && amount == 1 ? 'piece' : label;
+
   bool get isSpoonOrCup =>
       this == cups || this == tablespoons || this == teaspoons;
 

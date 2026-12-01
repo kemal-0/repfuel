@@ -35,7 +35,7 @@ class PresetItem {
     final shown = amount == amount.roundToDouble()
         ? amount.round().toString()
         : amount.toStringAsFixed(1);
-    return '$shown ${unit.label} · $base';
+    return '$shown ${unit.labelFor(amount)} · $base';
   }
 }
 

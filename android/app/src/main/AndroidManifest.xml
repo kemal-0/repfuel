@@ -41,6 +41,7 @@
         </activity>
         <receiver
             android:name=".WorkoutWidgetProvider"
+            android:label="Today's workout"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -55,6 +56,7 @@
             android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver
             android:name=".DietWidgetProvider"
+            android:label="Today's food"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>

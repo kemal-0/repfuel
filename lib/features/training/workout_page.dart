@@ -611,7 +611,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
           const Divider(height: 32),
           for (final kind in totals.keys)
             _SummaryRow(
-              totals.length == 1 ? 'Total volume' : 'Total ${kind.label}',
+              totals.length == 1
+                  ? 'Total volume'
+                  : 'Total ${kind.label.toLowerCase()}',
               formatVolume(kind, totals[kind]!),
             ),
         ],

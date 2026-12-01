@@ -80,7 +80,7 @@ class DiaryItem {
         enteredUnit == AmountUnit.millilitres) {
       return base;
     }
-    return '${_trimAmount(enteredAmount!)} ${enteredUnit!.label} · $base';
+    return '${_trimAmount(enteredAmount!)} ${enteredUnit!.labelFor(enteredAmount!)} · $base';
   }
 
   String get detail =>
