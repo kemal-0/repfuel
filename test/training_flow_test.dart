@@ -98,10 +98,7 @@ void main() {
       await tester.tap(find.text(kind).last);
       await settle(tester);
     }
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Sets').first,
-      '3',
-    );
+    await tester.enterText(find.widgetWithText(TextField, 'Sets').first, '3');
     final amount = find.descendant(
       of: find.byType(AlertDialog),
       matching: find.byType(TextField),
@@ -241,55 +238,13 @@ void main() {
       MaterialApp(home: ExerciseHistoryPage(exercise: exercise)),
     );
     await settle(tester);
-    await tester.tap(find.text('Log'));
-    await settle(tester);
   }
 
-  testWidgets('weighted exercise logs every set', (tester) async {
+  testWidgets('history has no manual log entry point', (tester) async {
     final exercise = await seeded(tester, 'Bench', ExerciseKind.weighted);
     await openHistory(tester, exercise);
-
-    expect(find.text('Weight'), findsNWidgets(2));
-    expect(find.text('Reps'), findsNWidgets(2));
-
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), '60');
-    await tester.enterText(fields.at(1), '10');
-    await tester.enterText(fields.at(2), '62,5');
-    await tester.enterText(fields.at(3), '8');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await settle(tester);
-
-    expect(find.textContaining('60 kg × 10'), findsOneWidget);
-    expect(find.textContaining('1,100 kg'), findsOneWidget);
-    final sessions = await real(
-      tester,
-      () => repository.sessions(exercise.defId),
-    );
-    expect(sessions.single.sets[1].kg, 62.5);
-  });
-
-  testWidgets('bodyweight exercise has no weight field', (tester) async {
-    final exercise = await seeded(tester, 'Push-up', ExerciseKind.bodyweight);
-    await openHistory(tester, exercise);
-    expect(find.text('Weight'), findsNothing);
-    expect(find.text('Reps'), findsNWidgets(2));
-  });
-
-  testWidgets('isometric exercise asks for seconds', (tester) async {
-    final exercise = await seeded(tester, 'Plank', ExerciseKind.isometric);
-    await openHistory(tester, exercise);
-    expect(find.text('Weight'), findsNothing);
-    expect(find.text('Seconds'), findsNWidgets(2));
-  });
-
-  testWidgets('volume off logs one value', (tester) async {
-    SharedPreferences.setMockInitialValues({'volume_tracking': false});
-    final exercise = await seeded(tester, 'Bench', ExerciseKind.weighted);
-    await openHistory(tester, exercise);
-    expect(find.text('Weight'), findsOneWidget);
-    expect(find.text('Reps'), findsNothing);
-    expect(find.text('Add set'), findsNothing);
+    expect(find.text('Log'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
   });
 
   testWidgets('clear split keeps history', (tester) async {

@@ -17,10 +17,10 @@ void main() {
   };
 
   test('same exercise on two days shares one definition', () {
-    final result = convertLegacyTraining(
-      [exercise(1, 'Bench Press', 1), exercise(2, ' bench  press', 4)],
-      [],
-    );
+    final result = convertLegacyTraining([
+      exercise(1, 'Bench Press', 1),
+      exercise(2, ' bench  press', 4),
+    ], []);
     expect(result.defs.length, 1);
     expect(result.slots.map((slot) => slot['def_id']).toSet(), {1});
     expect(result.slots.first['target_max'], 8);
@@ -30,8 +30,20 @@ void main() {
     final result = convertLegacyTraining(
       [exercise(1, 'Squat', 1), exercise(2, 'squat', 2)],
       [
-        {'id': 1, 'exercise_id': 1, 'kg': 100.0, 'day': '2026-01-01', 'logged_at': 1},
-        {'id': 2, 'exercise_id': 2, 'kg': 105.0, 'day': '2026-01-01', 'logged_at': 2},
+        {
+          'id': 1,
+          'exercise_id': 1,
+          'kg': 100.0,
+          'day': '2026-01-01',
+          'logged_at': 1,
+        },
+        {
+          'id': 2,
+          'exercise_id': 2,
+          'kg': 105.0,
+          'day': '2026-01-01',
+          'logged_at': 2,
+        },
       ],
     );
     expect(result.logs.length, 1);
@@ -64,13 +76,25 @@ void main() {
         kg REAL NOT NULL, day TEXT NOT NULL, logged_at INTEGER NOT NULL
       )
     ''');
-    await db.execute('CREATE INDEX idx_lift_logs_exercise ON lift_logs(exercise_id, day)');
+    await db.execute(
+      'CREATE INDEX idx_lift_logs_exercise ON lift_logs(exercise_id, day)',
+    );
     await db.insert('program_days', {'id': 1, 'weekday': 1});
     await db.insert('program_days', {'id': 2, 'weekday': 4});
     await db.insert('exercises', exercise(1, 'Bench', 1));
     await db.insert('exercises', exercise(2, 'BENCH', 2));
-    await db.insert('lift_logs', {'exercise_id': 1, 'kg': 60.0, 'day': '2026-01-01', 'logged_at': 1});
-    await db.insert('lift_logs', {'exercise_id': 2, 'kg': 62.5, 'day': '2026-01-04', 'logged_at': 2});
+    await db.insert('lift_logs', {
+      'exercise_id': 1,
+      'kg': 60.0,
+      'day': '2026-01-01',
+      'logged_at': 1,
+    });
+    await db.insert('lift_logs', {
+      'exercise_id': 2,
+      'kg': 62.5,
+      'day': '2026-01-04',
+      'logged_at': 2,
+    });
 
     await db.transaction(AppDatabase.migrateExerciseCatalog);
 

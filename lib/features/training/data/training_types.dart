@@ -109,7 +109,8 @@ class SessionLog {
         if (!kind.usesWeight) {
           return '${trimNumber(set.amount ?? 0)} ${kind.amountUnit}';
         }
-        final kg = '${trimNumber(Units.fromKg(set.kg ?? 0))} '
+        final kg =
+            '${trimNumber(Units.fromKg(set.kg ?? 0))} '
             '${Units.weight.label}';
         return set.amount == null ? kg : '$kg × ${trimNumber(set.amount!)}';
       })

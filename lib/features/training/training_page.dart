@@ -12,6 +12,7 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_format.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/home_widgets.dart';
+import 'package:custom_tracker/shared/widgets/playful.dart';
 import 'package:flutter/material.dart';
 
 class TrainingPage extends StatefulWidget {
@@ -27,6 +28,7 @@ class _TrainingPageState extends State<TrainingPage> {
   Program _program = const Program(name: 'My split');
   List<ProgramDay> _days = const [];
   Map<int, int> _loggedToday = const {};
+  bool _resumable = false;
   bool _finishedToday = false;
   bool _loading = true;
 
@@ -53,6 +55,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final program = await _repository.program();
     final days = await _repository.days();
     final logged = await _repository.loggedOn(DateTime.now());
+    final active = await _repository.activeWorkout();
     final finishedDay = await SettingsStore.instance.workoutFinishedDay();
     unawaited(HomeWidgets.sync());
     if (!mounted) return;
@@ -60,6 +63,7 @@ class _TrainingPageState extends State<TrainingPage> {
       _program = program;
       _days = days;
       _loggedToday = logged;
+      _resumable = active != null && active.day == dayKey(DateTime.now());
       _finishedToday = finishedDay == dayKey(DateTime.now());
       _loading = false;
     });
@@ -146,14 +150,8 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   Future<void> _startWorkout(ProgramDay day) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => WorkoutPage(
-          day: day,
-          exercises: remainingExercises(day, _loggedToday),
-        ),
-      ),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => WorkoutPage(day: day)));
     await _load();
   }
 
@@ -171,9 +169,8 @@ class _TrainingPageState extends State<TrainingPage> {
     if (!mounted) return;
 
     if (exercises == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nothing to clear')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Nothing to clear')));
       return;
     }
 
@@ -204,22 +201,19 @@ class _TrainingPageState extends State<TrainingPage> {
     await _repository.clearSplit(resetDayNames: true);
     await _load();
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Split cleared')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Split cleared')));
   }
 
   Future<void> _importSplit() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SplitImportPage()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SplitImportPage()));
     await _load();
   }
 
   Future<void> _editDay(ProgramDay day) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => DayEditPage(day: day)),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => DayEditPage(day: day)));
     await _load();
   }
 
@@ -301,7 +295,7 @@ class _TrainingPageState extends State<TrainingPage> {
                 if (_todayDay != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: _buildWorkoutButton(_todayDay!),
+                    child: _buildTodayHero(_todayDay!),
                   ),
                 const Divider(height: 24),
                 ..._days.map(_buildDay),
@@ -310,22 +304,61 @@ class _TrainingPageState extends State<TrainingPage> {
     );
   }
 
-  Widget _buildWorkoutButton(ProgramDay day) {
+  Widget _buildTodayHero(ProgramDay day) {
+    final theme = Theme.of(context);
     final remaining = remainingExercises(day, _loggedToday);
-    if (remaining.isEmpty || _finishedToday) {
-      return FilledButton.icon(
-        onPressed: null,
-        icon: const Icon(Icons.check),
-        label: const Text('Workout done today'),
-      );
-    }
-    return FilledButton.icon(
-      onPressed: () => _startWorkout(day),
-      icon: const Icon(Icons.play_arrow),
-      label: Text(
-        day.exercises.any((e) => _loggedToday.containsKey(e.defId))
-            ? 'Continue workout'
-            : 'Start workout',
+    final done = !_resumable && (remaining.isEmpty || _finishedToday);
+    final resuming =
+        _resumable ||
+        day.exercises.any((e) => _loggedToday.containsKey(e.defId));
+    final white = theme.textTheme.bodyMedium?.copyWith(color: Colors.white);
+    return GradientCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            day.isRest ? 'Today · rest day' : 'Today',
+            style: white?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            day.displayName,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            day.isRest
+                ? 'Recover well. Eat, sleep, walk.'
+                : '${day.exercises.length} exercises · '
+                      '${day.exercises.fold<int>(0, (sum, e) => sum + e.sets)} sets',
+            style: white,
+          ),
+          if (!day.isRest) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: theme.colorScheme.primary,
+                  disabledBackgroundColor: Colors.white.withValues(alpha: 0.3),
+                  disabledForegroundColor: Colors.white,
+                ),
+                onPressed: done ? null : () => _startWorkout(day),
+                icon: Icon(done ? Icons.check : Icons.play_arrow),
+                label: Text(
+                  done
+                      ? 'Workout done today'
+                      : resuming
+                      ? 'Continue workout'
+                      : 'Start workout',
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -361,9 +394,7 @@ class _TrainingPageState extends State<TrainingPage> {
           ),
         ],
       ),
-      subtitle: day.isRest
-          ? null
-          : Text('${day.exercises.length} exercises'),
+      subtitle: day.isRest ? null : Text('${day.exercises.length} exercises'),
       trailing: IconButton(
         icon: const Icon(Icons.tune),
         tooltip: 'Edit day',
@@ -394,7 +425,7 @@ class _TrainingPageState extends State<TrainingPage> {
               ),
               trailing: Text(
                 exercise.current == null
-                    ? 'log'
+                    ? '—'
                     : '${trimNumber(exercise.kind.display(exercise.current!))} '
                           '${exercise.kind.chartUnit}',
                 style: theme.textTheme.titleMedium?.copyWith(

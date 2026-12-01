@@ -1,8 +1,7 @@
 import 'package:custom_tracker/features/training/data/training_repository.dart';
-import 'package:custom_tracker/features/training/log_session_sheet.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
-import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
 import 'package:flutter/material.dart';
 
@@ -17,11 +16,9 @@ class ExerciseHistoryPage extends StatefulWidget {
 
 class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   static final _repository = TrainingRepository(AppDatabase.instance);
-  static final _settings = SettingsStore.instance;
 
   late String _name = widget.exercise.name;
   List<SessionLog> _sessions = const [];
-  bool _perSet = true;
   bool _loading = true;
 
   ExerciseKind get _kind => widget.exercise.kind;
@@ -34,14 +31,12 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
 
   Future<void> _load() async {
     final sessions = await _repository.sessions(widget.exercise.defId);
-    final perSet = await _settings.volumeTracking();
     if (!mounted) return;
     setState(() {
       _sessions = [
         for (final session in sessions)
           if (session.top(_kind) != null) session,
       ];
-      _perSet = perSet;
       _loading = false;
     });
   }
@@ -55,51 +50,11 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     return tops.last - tops.first;
   }
 
-  Future<void> _log() async {
-    final logged = await showLogSessionSheet(
-      context: context,
-      exercise: widget.exercise,
-      last: _sessions.isEmpty ? null : _sessions.last,
-      perSet: _perSet,
-    );
-    if (logged == null || !mounted) return;
-    final key = dayKey(logged.day);
-    var append = false;
-    if (_sessions.any((session) => dayKey(session.day) == key)) {
-      final choice = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Already logged that day'),
-          content: const Text('Add these sets, or replace what is there?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop('replace'),
-              child: const Text('Replace'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop('add'),
-              child: const Text('Add'),
-            ),
-          ],
-        ),
-      );
-      if (choice == null) return;
-      append = choice == 'add';
-    }
-    await _repository.logSession(
-      widget.exercise.defId,
-      logged.sets,
-      day: logged.day,
-      append: append,
-    );
-    await _load();
-  }
-
   Future<void> _delete(SessionLog session) async {
+    final workout = await _repository.sessionWorkout(
+      widget.exercise.defId,
+      session.day,
+    );
     await _repository.deleteSession(widget.exercise.defId, session.day);
     await _load();
     if (!mounted) return;
@@ -111,16 +66,33 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () async {
-              await _repository.logSession(
+              await _repository.updateSession(
                 widget.exercise.defId,
+                session.day,
                 session.sets,
-                day: session.day,
+                workoutId: workout,
               );
               await _load();
             },
           ),
         ),
       );
+  }
+
+  Future<void> _edit(SessionLog session) async {
+    final sets = await showModalBottomSheet<List<SetLog>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _EditSessionSheet(session: session, kind: _kind),
+    );
+    if (sets == null) return;
+    if (sets.isEmpty) {
+      await _delete(session);
+      return;
+    }
+    await _repository.updateSession(widget.exercise.defId, session.day, sets);
+    await _load();
   }
 
   Future<void> _rename() async {
@@ -211,15 +183,10 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _log,
-        icon: const Icon(Icons.add),
-        label: const Text('Log'),
-      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: const EdgeInsets.only(bottom: 32),
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -269,7 +236,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
                       unit: _kind.chartUnit,
                       stepped: _kind.usesWeight,
                       extendToToday: _kind.usesWeight,
-                      emptyLabel: 'Log a session to start tracking',
+                      emptyLabel: 'Complete a workout to start tracking',
                     ),
                   ),
                 ),
@@ -293,9 +260,145 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () => _delete(session),
                       ),
+                      onTap: () => _edit(session),
                     ),
               ],
             ),
+    );
+  }
+}
+
+class _EditSessionSheet extends StatefulWidget {
+  const _EditSessionSheet({required this.session, required this.kind});
+
+  final SessionLog session;
+  final ExerciseKind kind;
+
+  @override
+  State<_EditSessionSheet> createState() => _EditSessionSheetState();
+}
+
+class _EditSessionSheetState extends State<_EditSessionSheet> {
+  late final List<(TextEditingController, TextEditingController)> _rows = [
+    for (final set in widget.session.sets) _row(set.kg, set.amount),
+  ];
+  String? _error;
+
+  (TextEditingController, TextEditingController) _row(
+    double? kg,
+    double? amount,
+  ) => (
+    TextEditingController(text: kg == null ? '' : trimNumber(Units.fromKg(kg))),
+    TextEditingController(text: amount == null ? '' : trimNumber(amount)),
+  );
+
+  @override
+  void dispose() {
+    for (final (kg, amount) in _rows) {
+      kg.dispose();
+      amount.dispose();
+    }
+    super.dispose();
+  }
+
+  double? _parse(TextEditingController controller) =>
+      double.tryParse(controller.text.trim().replaceAll(',', '.'));
+
+  void _save() {
+    final weighted = widget.kind.usesWeight;
+    final sets = <SetLog>[];
+    for (final (kg, amount) in _rows) {
+      final weight = _parse(kg);
+      final value = _parse(amount);
+      if ((weighted && (weight == null || weight < 0)) ||
+          (value != null && value < 0)) {
+        setState(() => _error = 'Check the numbers in every set.');
+        return;
+      }
+      sets.add(
+        SetLog(kg: weighted ? Units.toKg(weight!) : null, amount: value),
+      );
+    }
+    Navigator.of(context).pop(sets);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final weighted = widget.kind.usesWeight;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Edit ${dayKey(widget.session.day)}',
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < _rows.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      'Set ${i + 1}',
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                  if (weighted) ...[
+                    Expanded(
+                      child: TextField(
+                        controller: _rows[i].$1,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Weight',
+                          suffixText: Units.weight.label,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: TextField(
+                      controller: _rows[i].$2,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: widget.kind.amountLabel,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    tooltip: 'Remove set',
+                    onPressed: () => setState(() => _rows.removeAt(i)),
+                  ),
+                ],
+              ),
+            ),
+          if (_error != null)
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _save,
+            child: Text(_rows.isEmpty ? 'Remove session' : 'Save'),
+          ),
+        ],
+      ),
     );
   }
 }

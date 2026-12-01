@@ -5,21 +5,39 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var workoutActive = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         allowOverLockScreen(isAlert(intent))
         super.onCreate(savedInstanceState)
     }
 
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "custom_tracker/lockscreen")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "setShowWhenLocked") {
+                    workoutActive = call.arguments as? Boolean ?: false
+                    allowOverLockScreen(workoutActive)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
     override fun onNewIntent(intent: Intent) {
-        allowOverLockScreen(isAlert(intent))
+        allowOverLockScreen(isAlert(intent) || workoutActive)
         super.onNewIntent(intent)
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) allowOverLockScreen(false)
+        if (!isChangingConfigurations) allowOverLockScreen(workoutActive)
     }
 
     private fun isAlert(intent: Intent?) = intent?.action == "SELECT_NOTIFICATION"

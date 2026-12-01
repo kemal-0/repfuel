@@ -8,13 +8,6 @@ int restRemaining(DateTime end, DateTime now) {
   return millis <= 0 ? 0 : (millis / 1000).ceil();
 }
 
-int restLimit(int base) {
-  final limit = (base * 0.2 / 5).round() * 5;
-  return limit < 5 ? 5 : limit;
-}
-
-int restStep(int limit) => limit >= 30 ? 15 : 5;
-
 class RestTimer extends ChangeNotifier {
   RestTimer({this.onSchedule, this.onCancel, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -23,55 +16,42 @@ class RestTimer extends ChangeNotifier {
   final void Function()? onCancel;
   final DateTime Function() _clock;
 
+  DateTime? _begin;
   DateTime? _end;
-  DateTime? _shortest;
-  DateTime? _longest;
-  int _step = 5;
+  int _rested = 0;
 
   DateTime? get end => _end;
   bool get running => _end != null;
-  int get step => _step;
+  int get totalRested => _rested;
 
   int get remaining => _end == null ? 0 : restRemaining(_end!, _clock());
 
-  bool get canShorten =>
-      _end != null &&
-      _end!.isAfter(_shortest!) &&
-      _shortest!.isAfter(_clock());
-
-  bool get canExtend => _end != null && _end!.isBefore(_longest!);
-
   void start(int seconds) {
-    final limit = restLimit(seconds);
-    final end = _clock().add(Duration(seconds: seconds));
+    _begin = _clock();
+    final end = _begin!.add(Duration(seconds: seconds));
     _end = end;
-    _shortest = end.subtract(Duration(seconds: limit));
-    _longest = end.add(Duration(seconds: limit));
-    _step = restStep(limit);
     onSchedule?.call(end);
     notifyListeners();
   }
 
-  void adjust(int seconds) {
-    if (_end == null || !(seconds < 0 ? canShorten : canExtend)) return;
-    var next = _end!.add(Duration(seconds: seconds));
-    if (next.isBefore(_shortest!)) next = _shortest!;
-    if (next.isAfter(_longest!)) next = _longest!;
-    _end = next;
-    onSchedule?.call(next);
-    notifyListeners();
+  void _stop() {
+    final now = _clock();
+    final stop = now.isAfter(_end!) ? _end! : now;
+    _rested += stop.difference(_begin!).inSeconds;
+    _end = null;
+    _begin = null;
   }
 
   void skip() {
     if (_end == null) return;
-    _end = null;
+    _stop();
     onCancel?.call();
     notifyListeners();
   }
 
   void finishIfDue() {
     if (_end != null && remaining == 0) {
-      _end = null;
+      _stop();
       notifyListeners();
     }
   }
@@ -95,10 +75,7 @@ class _RestViewState extends State<RestView> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.timer.addListener(_onChange);
-    _ticker = Timer.periodic(
-      const Duration(milliseconds: 250),
-      (_) => _tick(),
-    );
+    _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
   }
 
   @override
@@ -149,25 +126,6 @@ class _RestViewState extends State<RestView> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                OutlinedButton(
-                  onPressed: timer.canShorten
-                      ? () => timer.adjust(-timer.step)
-                      : null,
-                  child: Text('-${timer.step} s'),
-                ),
-                const SizedBox(width: 12),
-                OutlinedButton(
-                  onPressed: timer.canExtend
-                      ? () => timer.adjust(timer.step)
-                      : null,
-                  child: Text('+${timer.step} s'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
             TextButton(onPressed: timer.skip, child: const Text('Skip rest')),
             const SizedBox(height: 24),
             Text('Next', style: theme.textTheme.bodySmall),

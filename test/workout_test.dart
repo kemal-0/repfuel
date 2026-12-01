@@ -76,7 +76,7 @@ void main() {
       expect(restRemaining(end, start.add(const Duration(minutes: 5))), 0);
     });
 
-    test('adjust moves the end and reschedules', () {
+    test('starts at the given length and tracks time rested', () {
       var now = start;
       final scheduled = <DateTime>[];
       var cancelled = 0;
@@ -85,41 +85,22 @@ void main() {
         onSchedule: scheduled.add,
         onCancel: () => cancelled++,
       )..start(60);
+      expect(timer.remaining, 60);
+      expect(scheduled.single, start.add(const Duration(seconds: 60)));
       now = start.add(const Duration(seconds: 20));
       expect(timer.remaining, 40);
-
-      timer.adjust(5);
-      expect(timer.remaining, 45);
-      expect(scheduled.last, start.add(const Duration(seconds: 65)));
 
       timer.skip();
       expect(timer.running, isFalse);
       expect(cancelled, 1);
-    });
-  });
+      expect(timer.totalRested, 20);
 
-  group('rest limits', () {
-    final start = DateTime(2026, 1, 1, 12);
-
-    test('allow about a fifth of the rest', () {
-      expect(restLimit(60), 10);
-      expect(restLimit(90), 20);
-      expect(restLimit(180), 35);
-      expect(restLimit(10), 5);
-    });
-
-    test('stop extending and shortening at the limit', () {
-      final timer = RestTimer(clock: () => start)..start(90);
-      for (var i = 0; i < 10; i++) {
-        timer.adjust(5);
-      }
-      expect(timer.remaining, 110);
-      expect(timer.canExtend, isFalse);
-      for (var i = 0; i < 20; i++) {
-        timer.adjust(-5);
-      }
-      expect(timer.remaining, 70);
-      expect(timer.canShorten, isFalse);
+      now = start.add(const Duration(minutes: 5));
+      timer.start(30);
+      now = now.add(const Duration(minutes: 2));
+      timer.finishIfDue();
+      expect(timer.running, isFalse);
+      expect(timer.totalRested, 50);
     });
   });
 
@@ -144,6 +125,7 @@ void main() {
       final db = await AppDatabase.instance.database;
       await db.delete('exercises');
       await db.delete('set_logs');
+      await db.delete('workouts');
       await db.delete('exercise_defs');
     });
 
@@ -178,8 +160,22 @@ void main() {
       await repository.saveDay(dayId: seeded.id, name: 'Push', slots: []);
       final day = (await repository.days()).first;
       expect(day.isRest, isTrue);
+      expect(day.displayName, 'Push');
+      expect(day.name, 'Push');
+    });
+
+    test('a rest day shows Rest when its name is empty', () async {
+      final seeded = (await repository.days()).first;
+      await repository.saveDay(dayId: seeded.id, name: 'Off', slots: []);
+      expect((await repository.days()).first.displayName, 'Off');
+      await repository.saveDay(dayId: seeded.id, name: '  ', slots: []);
+      var day = (await repository.days()).first;
+      expect(day.isRest, isTrue);
       expect(day.displayName, 'Rest');
+      await repository.saveDay(dayId: seeded.id, name: 'rest day', slots: []);
+      day = (await repository.days()).first;
       expect(day.name, '');
+      expect(day.displayName, 'Rest');
     });
 
     test('rest is reserved on a day with exercises', () async {
@@ -246,10 +242,7 @@ void main() {
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      WorkoutPage(day: day, exercises: day.exercises),
-                ),
+                MaterialPageRoute<void>(builder: (_) => WorkoutPage(day: day)),
               ),
               child: const Text('open'),
             ),

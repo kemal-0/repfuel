@@ -148,12 +148,66 @@ class ProgramDay {
 
   bool get isRest => exercises.isEmpty;
   String get label => weekdayNames[weekday - 1];
-  String get displayName => isRest
+  String get displayName => name.trim().isNotEmpty
+      ? name.trim()
+      : isRest
       ? 'Rest'
-      : name.trim().isEmpty
-      ? label
-      : name.trim();
+      : label;
+
+  String get signature => workoutSignature(exercises.map((e) => e.defId));
 }
+
+String workoutSignature(Iterable<int> defIds) =>
+    (defIds.toList()..sort()).join(',');
+
+class Workout {
+  const Workout({
+    required this.id,
+    required this.day,
+    required this.weekday,
+    required this.name,
+    required this.signature,
+    required this.startedAt,
+    required this.endedAt,
+    required this.restSeconds,
+    required this.saved,
+  });
+
+  factory Workout.fromRow(Map<String, Object?> row) => Workout(
+    id: row['id'] as int,
+    day: row['day'] as String,
+    weekday: row['weekday'] as int,
+    name: row['name'] as String,
+    signature: row['signature'] as String,
+    startedAt: DateTime.fromMillisecondsSinceEpoch(row['started_at'] as int),
+    endedAt: row['ended_at'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(row['ended_at'] as int),
+    restSeconds: row['rest_seconds'] as int,
+    saved: row['saved'] == 1,
+  );
+
+  final int id;
+  final String day;
+  final int weekday;
+  final String name;
+  final String signature;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final int restSeconds;
+  final bool saved;
+}
+
+class DurationHistory {
+  const DurationHistory({required this.average, required this.count});
+
+  final Duration average;
+  final int count;
+}
+
+String _visible([String alias = '']) =>
+    '(${alias}workout_id IS NULL OR ${alias}workout_id IN '
+    '(SELECT id FROM workouts WHERE saved = 1 OR ended_at IS NULL))';
 
 class TrainingRepository {
   const TrainingRepository(this._source);
@@ -174,16 +228,10 @@ class TrainingRepository {
 
   Future<void> saveProgram(Program program) async {
     final db = await _source.database;
-    await db.update(
-      'program',
-      {
-        'name': program.name,
-        'end_date': program.endDate == null
-            ? null
-            : dayKey(program.endDate!),
-      },
-      where: 'id = 1',
-    );
+    await db.update('program', {
+      'name': program.name,
+      'end_date': program.endDate == null ? null : dayKey(program.endDate!),
+    }, where: 'id = 1');
   }
 
   Future<List<ProgramDay>> days() async {
@@ -193,13 +241,16 @@ class TrainingRepository {
     final exerciseRows = await db.rawQuery('''
       SELECT e.*, d.name AS name, d.kind AS kind, latest.day AS last_day,
              (SELECT MAX(s.kg) FROM set_logs s
-              WHERE s.def_id = e.def_id AND s.day = latest.day) AS current_kg,
+              WHERE s.def_id = e.def_id AND s.day = latest.day
+                AND ${_visible('s.')}) AS current_kg,
              (SELECT MAX(s.amount) FROM set_logs s
-              WHERE s.def_id = e.def_id AND s.day = latest.day) AS current_amount
+              WHERE s.def_id = e.def_id AND s.day = latest.day
+                AND ${_visible('s.')}) AS current_amount
       FROM exercises e
       JOIN exercise_defs d ON d.id = e.def_id
       LEFT JOIN (
-        SELECT def_id, MAX(day) AS day FROM set_logs GROUP BY def_id
+        SELECT def_id, MAX(day) AS day FROM set_logs
+        WHERE ${_visible()} GROUP BY def_id
       ) latest ON latest.def_id = e.def_id
       ORDER BY e.position ASC, e.id ASC
     ''');
@@ -210,27 +261,29 @@ class TrainingRepository {
       final lastDay = row['last_day'] as String?;
       final restMin = row['rest_min'] as int?;
       final restMax = row['rest_max'] as int?;
-      byDay.putIfAbsent(dayId, () => []).add(
-        Exercise(
-          id: row['id'] as int,
-          defId: row['def_id'] as int,
-          dayId: dayId,
-          name: row['name'] as String,
-          kind: ExerciseKind.fromName(row['kind'] as String?),
-          sets: row['sets'] as int,
-          target: TargetRange(
-            row['target_min'] as int,
-            row['target_max'] as int,
-          ),
-          rest: restMin == null || restMax == null
-              ? null
-              : TargetRange(restMin, restMax),
-          position: row['position'] as int,
-          currentKg: (row['current_kg'] as num?)?.toDouble(),
-          currentAmount: (row['current_amount'] as num?)?.toDouble(),
-          lastChanged: lastDay == null ? null : DateTime.tryParse(lastDay),
-        ),
-      );
+      byDay
+          .putIfAbsent(dayId, () => [])
+          .add(
+            Exercise(
+              id: row['id'] as int,
+              defId: row['def_id'] as int,
+              dayId: dayId,
+              name: row['name'] as String,
+              kind: ExerciseKind.fromName(row['kind'] as String?),
+              sets: row['sets'] as int,
+              target: TargetRange(
+                row['target_min'] as int,
+                row['target_max'] as int,
+              ),
+              rest: restMin == null || restMax == null
+                  ? null
+                  : TargetRange(restMin, restMax),
+              position: row['position'] as int,
+              currentKg: (row['current_kg'] as num?)?.toDouble(),
+              currentAmount: (row['current_amount'] as num?)?.toDouble(),
+              lastChanged: lastDay == null ? null : DateTime.tryParse(lastDay),
+            ),
+          );
     }
 
     return dayRows
@@ -275,13 +328,7 @@ class TrainingRepository {
     await db.transaction((txn) async {
       await txn.update(
         'program_days',
-        {
-          'name':
-              slots.every((slot) => slot.dayId != dayId) ||
-                  isReservedDayName(name)
-              ? ''
-              : name.trim(),
-        },
+        {'name': isReservedDayName(name) ? '' : name.trim()},
         where: 'id = ?',
         whereArgs: [dayId],
       );
@@ -444,6 +491,233 @@ class TrainingRepository {
     });
   }
 
+  Future<Workout?> activeWorkout() async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'workouts',
+      where: 'saved = 0 AND ended_at IS NULL',
+      orderBy: 'id DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : Workout.fromRow(rows.first);
+  }
+
+  Future<Workout> beginWorkout(ProgramDay day, {DateTime? now}) async {
+    final db = await _source.database;
+    final moment = now ?? DateTime.now();
+    final today = dayKey(moment);
+    return db.transaction((txn) async {
+      final open = await txn.query(
+        'workouts',
+        where: 'saved = 0 AND ended_at IS NULL',
+        orderBy: 'id DESC',
+      );
+      Workout? reuse;
+      for (final row in open) {
+        final workout = Workout.fromRow(row);
+        if (reuse == null && workout.day == today) {
+          reuse = workout;
+        } else {
+          await _closeStale(txn, workout);
+        }
+      }
+      if (reuse != null) return reuse;
+      final id = await txn.insert('workouts', {
+        'day': today,
+        'weekday': day.weekday,
+        'name': day.displayName,
+        'signature': day.signature,
+        'started_at': moment.millisecondsSinceEpoch,
+        'rest_seconds': 0,
+        'saved': 0,
+      });
+      final rows = await txn.query(
+        'workouts',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      return Workout.fromRow(rows.first);
+    });
+  }
+
+  Future<void> _closeStale(Transaction txn, Workout workout) async {
+    final rows = await txn.rawQuery(
+      'SELECT COUNT(*) AS n, MAX(logged_at) AS last FROM set_logs '
+      'WHERE workout_id = ?',
+      [workout.id],
+    );
+    if ((rows.first['n'] as int) == 0) {
+      await txn.delete('workouts', where: 'id = ?', whereArgs: [workout.id]);
+      return;
+    }
+    await txn.update(
+      'workouts',
+      {'saved': 1, 'ended_at': rows.first['last']},
+      where: 'id = ?',
+      whereArgs: [workout.id],
+    );
+  }
+
+  Future<void> logWorkoutSets(
+    Workout workout,
+    int defId,
+    List<SetLog> sets,
+  ) async {
+    final db = await _source.database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'set_logs',
+        where: 'workout_id = ? AND def_id = ?',
+        whereArgs: [workout.id, defId],
+      );
+      for (var i = 0; i < sets.length; i++) {
+        await txn.insert('set_logs', {
+          'def_id': defId,
+          'day': workout.day,
+          'set_index': i,
+          'kg': sets[i].kg,
+          'amount': sets[i].amount,
+          'logged_at': now,
+          'workout_id': workout.id,
+        });
+      }
+    });
+  }
+
+  Future<Map<int, List<SetLog>>> workoutSets(int workoutId) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'set_logs',
+      where: 'workout_id = ?',
+      whereArgs: [workoutId],
+      orderBy: 'set_index ASC, id ASC',
+    );
+    final result = <int, List<SetLog>>{};
+    for (final row in rows) {
+      result
+          .putIfAbsent(row['def_id'] as int, () => [])
+          .add(
+            SetLog(
+              kg: (row['kg'] as num?)?.toDouble(),
+              amount: (row['amount'] as num?)?.toDouble(),
+            ),
+          );
+    }
+    return result;
+  }
+
+  Future<void> setWorkoutRest(int workoutId, int seconds) async {
+    final db = await _source.database;
+    await db.update(
+      'workouts',
+      {'rest_seconds': seconds},
+      where: 'id = ?',
+      whereArgs: [workoutId],
+    );
+  }
+
+  Future<void> saveWorkout(int workoutId, {DateTime? now}) async {
+    final db = await _source.database;
+    await db.update(
+      'workouts',
+      {'saved': 1, 'ended_at': (now ?? DateTime.now()).millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [workoutId],
+    );
+  }
+
+  Future<void> discardWorkout(int workoutId) async {
+    final db = await _source.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'set_logs',
+        where: 'workout_id = ?',
+        whereArgs: [workoutId],
+      );
+      await txn.delete('workouts', where: 'id = ?', whereArgs: [workoutId]);
+    });
+  }
+
+  Future<bool> workoutHasSets(int workoutId) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM set_logs WHERE workout_id = ?',
+      [workoutId],
+    );
+    return (rows.first['n'] as int) > 0;
+  }
+
+  Future<DurationHistory?> durationHistory(
+    String signature, {
+    int? excluding,
+  }) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery(
+      'SELECT AVG(ended_at - started_at) AS avg, COUNT(*) AS n FROM workouts '
+      'WHERE saved = 1 AND ended_at IS NOT NULL AND signature = ? AND id <> ?',
+      [signature, excluding ?? -1],
+    );
+    final count = rows.first['n'] as int;
+    final average = (rows.first['avg'] as num?)?.toDouble();
+    if (count == 0 || average == null) return null;
+    return DurationHistory(
+      average: Duration(milliseconds: average.round()),
+      count: count,
+    );
+  }
+
+  Future<void> updateSession(
+    int defId,
+    DateTime day,
+    List<SetLog> sets, {
+    int? workoutId,
+  }) async {
+    final db = await _source.database;
+    final key = dayKey(day);
+    await db.transaction((txn) async {
+      final existing = await txn.query(
+        'set_logs',
+        columns: ['workout_id', 'logged_at'],
+        where: 'def_id = ? AND day = ?',
+        whereArgs: [defId, key],
+        limit: 1,
+      );
+      final linked = workoutId ?? existing.firstOrNull?['workout_id'] as int?;
+      final at =
+          existing.firstOrNull?['logged_at'] as int? ??
+          day.millisecondsSinceEpoch;
+      await txn.delete(
+        'set_logs',
+        where: 'def_id = ? AND day = ?',
+        whereArgs: [defId, key],
+      );
+      for (var i = 0; i < sets.length; i++) {
+        await txn.insert('set_logs', {
+          'def_id': defId,
+          'day': key,
+          'set_index': i,
+          'kg': sets[i].kg,
+          'amount': sets[i].amount,
+          'logged_at': at,
+          'workout_id': linked,
+        });
+      }
+    });
+  }
+
+  Future<int?> sessionWorkout(int defId, DateTime day) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'set_logs',
+      columns: ['workout_id'],
+      where: 'def_id = ? AND day = ?',
+      whereArgs: [defId, dayKey(day)],
+      limit: 1,
+    );
+    return rows.firstOrNull?['workout_id'] as int?;
+  }
+
   Future<void> deleteSession(int defId, DateTime day) async {
     final db = await _source.database;
     await db.delete(
@@ -453,22 +727,33 @@ class TrainingRepository {
     );
   }
 
-  Future<List<SessionLog>> sessions(int defId, {DateTime? from}) async {
+  Future<List<SessionLog>> sessions(
+    int defId, {
+    DateTime? from,
+    int? excludeWorkout,
+  }) async {
     final db = await _source.database;
     final rows = await db.query(
       'set_logs',
-      where: from == null ? 'def_id = ?' : 'def_id = ? AND day >= ?',
-      whereArgs: from == null ? [defId] : [defId, dayKey(from)],
-      orderBy: 'day ASC, set_index ASC',
+      where: [
+        'def_id = ?',
+        if (from != null) 'day >= ?',
+        if (excludeWorkout != null) '(workout_id IS NULL OR workout_id <> ?)',
+        _visible(),
+      ].join(' AND '),
+      whereArgs: [defId, if (from != null) dayKey(from), ?excludeWorkout],
+      orderBy: 'day ASC, set_index ASC, id ASC',
     );
     final byDay = <String, List<SetLog>>{};
     for (final row in rows) {
-      byDay.putIfAbsent(row['day'] as String, () => []).add(
-        SetLog(
-          kg: (row['kg'] as num?)?.toDouble(),
-          amount: (row['amount'] as num?)?.toDouble(),
-        ),
-      );
+      byDay
+          .putIfAbsent(row['day'] as String, () => [])
+          .add(
+            SetLog(
+              kg: (row['kg'] as num?)?.toDouble(),
+              amount: (row['amount'] as num?)?.toDouble(),
+            ),
+          );
     }
     return [
       for (final entry in byDay.entries)
@@ -481,7 +766,7 @@ class TrainingRepository {
     final rows = await db.query(
       'set_logs',
       columns: ['def_id', 'COUNT(*) AS n'],
-      where: 'day = ?',
+      where: 'day = ? AND ${_visible()}',
       whereArgs: [dayKey(day)],
       groupBy: 'def_id',
     );
@@ -496,8 +781,8 @@ class TrainingRepository {
   Map<ExerciseKind, double> _volumes(List<Map<String, Object?>> rows) => {
     for (final row in rows)
       if (((row['total'] as num?) ?? 0) > 0)
-        ExerciseKind.fromName(row['kind'] as String?):
-            (row['total'] as num).toDouble(),
+        ExerciseKind.fromName(row['kind'] as String?): (row['total'] as num)
+            .toDouble(),
   };
 
   Future<Map<ExerciseKind, double>> volumeOn(DateTime day) async {
@@ -507,7 +792,7 @@ class TrainingRepository {
       SELECT d.kind AS kind, $_setVolume AS total
       FROM set_logs s
       JOIN exercise_defs d ON d.id = s.def_id
-      WHERE s.amount IS NOT NULL AND s.day = ?
+      WHERE s.amount IS NOT NULL AND s.day = ? AND ${_visible('s.')}
       GROUP BY d.kind
     ''',
       [dayKey(day)],
@@ -522,7 +807,7 @@ class TrainingRepository {
              $_setVolume * 1.0 / COUNT(DISTINCT s.day) AS total
       FROM set_logs s
       JOIN exercise_defs d ON d.id = s.def_id
-      WHERE s.amount IS NOT NULL
+      WHERE s.amount IS NOT NULL AND ${_visible('s.')}
       GROUP BY d.kind
     ''');
     return _volumes(rows);

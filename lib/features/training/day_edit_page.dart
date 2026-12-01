@@ -56,7 +56,7 @@ class _DayEditPageState extends State<DayEditPage> {
     setState(() {
       _allDays = days;
       _catalog = catalog;
-      _nameController.text = day.isRest ? '' : day.name;
+      _nameController.text = day.name;
       _slots = day.exercises.map(SlotDraft.of).toList();
       _moved = [];
       _baseline = _signature;
@@ -81,9 +81,8 @@ class _DayEditPageState extends State<DayEditPage> {
       slots: [..._slots, ..._moved],
     );
     if (!mounted) return false;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Day saved')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Day saved')));
     await _load();
     if (mounted) setState(() => _saving = false);
     return true;
@@ -243,48 +242,48 @@ class _DayEditPageState extends State<DayEditPage> {
                         ? const Center(child: Text('No exercises yet'))
                         : DragBoundary(
                             child: ReorderableListView.builder(
-                            dragBoundaryProvider: (context) =>
-                                DragBoundary.forRectOf(context),
-                            padding: const EdgeInsets.only(bottom: 96),
-                            itemCount: _slots.length,
-                            onReorderItem: _onReorder,
-                            itemBuilder: (context, index) {
-                              final slot = _slots[index];
-                              return ListTile(
-                                key: ObjectKey(slot),
-                                leading: ReorderableDragStartListener(
-                                  index: index,
-                                  child: const Icon(Icons.drag_handle),
-                                ),
-                                title: Text(slot.name),
-                                subtitle: Text(
-                                  [
-                                    slot.scheme,
-                                    slot.kind.label,
-                                    if (slot.rest != null)
-                                      'Rest ${slot.rest!.clockLabel}',
-                                  ].join('  ·  '),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.swap_horiz),
-                                      tooltip: 'Move to another day',
-                                      onPressed: () => _move(slot),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline),
-                                      tooltip: 'Remove from this day',
-                                      onPressed: () =>
-                                          setState(() => _slots.remove(slot)),
-                                    ),
-                                  ],
-                                ),
-                                onTap: () => _editSlot(existing: slot),
-                              );
-                            },
-                          ),
+                              dragBoundaryProvider: (context) =>
+                                  DragBoundary.forRectOf(context),
+                              padding: const EdgeInsets.only(bottom: 96),
+                              itemCount: _slots.length,
+                              onReorderItem: _onReorder,
+                              itemBuilder: (context, index) {
+                                final slot = _slots[index];
+                                return ListTile(
+                                  key: ObjectKey(slot),
+                                  leading: ReorderableDragStartListener(
+                                    index: index,
+                                    child: const Icon(Icons.drag_handle),
+                                  ),
+                                  title: Text(slot.name),
+                                  subtitle: Text(
+                                    [
+                                      slot.scheme,
+                                      slot.kind.label,
+                                      if (slot.rest != null)
+                                        'Rest ${slot.rest!.clockLabel}',
+                                    ].join('  ·  '),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.swap_horiz),
+                                        tooltip: 'Move to another day',
+                                        onPressed: () => _move(slot),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline),
+                                        tooltip: 'Remove from this day',
+                                        onPressed: () =>
+                                            setState(() => _slots.remove(slot)),
+                                      ),
+                                    ],
+                                  ),
+                                  onTap: () => _editSlot(existing: slot),
+                                );
+                              },
+                            ),
                           ),
                   ),
                 ],
