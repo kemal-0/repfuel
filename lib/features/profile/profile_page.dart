@@ -16,6 +16,7 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:custom_tracker/shared/widgets/secret_controller.dart';
 import 'package:flutter/material.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -34,11 +35,11 @@ class _ProfilePageState extends State<ProfilePage> {
   final _proteinController = TextEditingController();
   final _goalController = TextEditingController();
   final _toleranceController = TextEditingController();
-  final _keyController = TextEditingController();
+  final _keyController = SecretController();
   final _modelController = TextEditingController();
   final _fastModelController = TextEditingController();
   final _restController = TextEditingController();
-  final _unsplashController = TextEditingController();
+  final _unsplashController = SecretController();
 
   GoalMode _goalMode = GoalMode.maintain;
   bool _volumeTracking = true;
@@ -154,6 +155,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _modelController.text = _aiModels[provider] ?? '';
       _fastModelController.text = _aiFastModels[provider] ?? '';
       _keyVisible = false;
+      _keyController.revealed = false;
     });
     _commitAi();
   }
@@ -216,6 +218,15 @@ class _ProfilePageState extends State<ProfilePage> {
       await _settings.setAiModel(provider, _aiModels[provider] ?? '');
       await _settings.setAiFastModel(provider, _aiFastModels[provider] ?? '');
     }
+  }
+
+  Future<void> _toggleSecret(SecretController controller) async {
+    if (!controller.revealed && !await confirmOwner(context)) return;
+    if (!mounted) return;
+    setState(() {
+      controller.revealed = !controller.revealed;
+      if (controller == _keyController) _keyVisible = controller.revealed;
+    });
   }
 
   Future<void> _commitKey(AiProvider provider) async {
@@ -581,8 +592,15 @@ class _ProfilePageState extends State<ProfilePage> {
                       onChanged: (value) => _settings.setUnsplashKey(value),
                       autocorrect: false,
                       enableSuggestions: false,
-                      obscureText: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
+                        suffixIcon: IconButton(
+                          onPressed: () => _toggleSecret(_unsplashController),
+                          icon: Icon(
+                            _unsplashController.revealed
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                        ),
                         labelText: 'Unsplash access key (optional)',
                         helperText:
                             'Lets you pick food photos from Unsplash. Create a '
@@ -658,7 +676,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         setState(() => _keyStatus.remove(_provider));
                         _scheduleAi();
                       },
-                      obscureText: !_keyVisible,
+
                       autocorrect: false,
                       enableSuggestions: false,
                       decoration: InputDecoration(
@@ -679,8 +697,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         },
                         errorMaxLines: 3,
                         suffixIcon: IconButton(
-                          onPressed: () =>
-                              setState(() => _keyVisible = !_keyVisible),
+                          onPressed: () => _toggleSecret(_keyController),
                           icon: Icon(
                             _keyVisible
                                 ? Icons.visibility_off

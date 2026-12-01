@@ -11,6 +11,7 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/playful.dart';
+import 'package:custom_tracker/shared/widgets/secret_controller.dart';
 import 'package:flutter/material.dart';
 
 String? validateCalorieTarget(String text) {
@@ -59,7 +60,7 @@ class _SetupPageState extends State<SetupPage> {
   final _target = TextEditingController(text: '2000');
   final _protein = TextEditingController();
   final _tolerance = TextEditingController(text: '5');
-  final _key = TextEditingController();
+  final _key = SecretController();
 
   int _step = 0;
   bool _attempted = false;
@@ -162,6 +163,15 @@ class _SetupPageState extends State<SetupPage> {
       _attempted = false;
       if (_step == _bodyStep) _applySuggestion();
       _step++;
+    });
+  }
+
+  Future<void> _toggleKey() async {
+    if (!_keyVisible && !await confirmOwner(context)) return;
+    if (!mounted) return;
+    setState(() {
+      _keyVisible = !_keyVisible;
+      _key.revealed = _keyVisible;
     });
   }
 
@@ -568,7 +578,6 @@ class _SetupPageState extends State<SetupPage> {
         onChanged: (_) {
           if (_keyError != null) setState(() => _keyError = null);
         },
-        obscureText: !_keyVisible,
         autocorrect: false,
         enableSuggestions: false,
         decoration: InputDecoration(
@@ -579,7 +588,7 @@ class _SetupPageState extends State<SetupPage> {
           errorText: _keyError,
           errorMaxLines: 3,
           suffixIcon: IconButton(
-            onPressed: () => setState(() => _keyVisible = !_keyVisible),
+            onPressed: _toggleKey,
             icon: Icon(_keyVisible ? Icons.visibility_off : Icons.visibility),
           ),
         ),
