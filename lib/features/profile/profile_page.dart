@@ -8,6 +8,7 @@ import 'package:custom_tracker/features/profile/export_page.dart';
 import 'package:custom_tracker/features/presets/preset_pages.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
 import 'package:custom_tracker/features/profile/meal_names_page.dart';
+import 'package:custom_tracker/features/profile/updates_section.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -784,6 +785,11 @@ class _ProfilePageState extends State<ProfilePage> {
                         child: LinearProgressIndicator(),
                       ),
                   ],
+                ),
+                const SizedBox(height: 16),
+                const _Section(
+                  title: 'Updates',
+                  children: [UpdatesSection()],
                 ),
                 const SizedBox(height: 16),
                 ListTile(

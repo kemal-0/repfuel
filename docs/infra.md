@@ -45,6 +45,7 @@ The app makes requests only for these features:
 | --- | --- |
 | Anthropic or OpenAI | AI features and checking a key before it is saved, only with your own key |
 | Unsplash | Picking food photos and checking the key, only with your own key |
+| GitHub | Checking for a newer release, once a day unless turned off, and when you tap Check now |
 | OpenFoodFacts | Product images for foods added before barcode scanning was removed |
 
 AI requests time out after 90 seconds and retry up to three times on connection errors and busy responses.
