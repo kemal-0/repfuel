@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -104,6 +105,26 @@ class Unsplash {
     'Authorization': 'Client-ID $key',
     'Accept-Version': 'v1',
   };
+
+  static Future<KeyCheck> Function(String key) check = _check;
+
+  static Future<KeyCheck> _check(String key) async {
+    try {
+      final response = await http
+          .get(
+            Uri.https('api.unsplash.com', '/photos', {'per_page': '1'}),
+            headers: Unsplash(key)._headers,
+          )
+          .timeout(const Duration(seconds: 20));
+      return switch (response.statusCode) {
+        200 || 403 => KeyCheck.valid,
+        401 => KeyCheck.invalid,
+        _ => KeyCheck.unreachable,
+      };
+    } catch (_) {
+      return KeyCheck.unreachable;
+    }
+  }
 
   Future<List<UnsplashPhoto>> search(String query) async {
     final uri = Uri.https('api.unsplash.com', '/search/photos', {

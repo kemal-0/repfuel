@@ -2,6 +2,7 @@ import 'package:custom_tracker/features/profile/profile_page.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
+import 'package:custom_tracker/shared/widgets/image_source_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,5 +89,33 @@ void main() {
       'good',
     );
     expect(find.text('Key works and is saved ✓'), findsOneWidget);
+  });
+
+  testWidgets('an Unsplash key is saved only after it checks out', (
+    tester,
+  ) async {
+    Unsplash.check = (key) async =>
+        key == 'good' ? KeyCheck.valid : KeyCheck.invalid;
+    addTearDown(() => Unsplash.check = (_) async => KeyCheck.valid);
+    await tester.pumpWidget(const MaterialApp(home: ProfilePage()));
+    await settle(tester);
+    final field = find.widgetWithText(
+      TextField,
+      'Unsplash access key (optional)',
+    );
+    await tester.scrollUntilVisible(
+      field,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    await tester.enterText(field, 'bad');
+    await settle(tester);
+    expect(await tester.runAsync(settings.unsplashKey), isNull);
+    expect(find.textContaining('Unsplash rejected this key'), findsOneWidget);
+
+    await tester.enterText(field, 'good');
+    await settle(tester);
+    expect(await tester.runAsync(settings.unsplashKey), 'good');
   });
 }

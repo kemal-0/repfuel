@@ -16,6 +16,7 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:custom_tracker/shared/widgets/image_source_sheet.dart';
 import 'package:custom_tracker/shared/widgets/secret_controller.dart';
 import 'package:flutter/material.dart';
 
@@ -61,6 +62,9 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _busy = false;
   Timer? _goalsTimer;
   Timer? _aiTimer;
+  Timer? _unsplashTimer;
+  KeyCheck? _unsplashStatus;
+  bool _checkingUnsplash = false;
 
   @override
   void initState() {
@@ -72,6 +76,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void dispose() {
     _goalsTimer?.cancel();
     _aiTimer?.cancel();
+    _unsplashTimer?.cancel();
     _targetController.dispose();
     _proteinController.dispose();
     _goalController.dispose();
@@ -226,6 +231,26 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       controller.revealed = !controller.revealed;
       if (controller == _keyController) _keyVisible = controller.revealed;
+    });
+  }
+
+  Future<void> _commitUnsplash() async {
+    final key = _unsplashController.text.trim();
+    if (key == (await _settings.unsplashKey() ?? '')) return;
+    if (key.isEmpty) {
+      await _settings.setUnsplashKey('');
+      return;
+    }
+    if (mounted) setState(() => _checkingUnsplash = true);
+    final result = await Unsplash.check(key);
+    final current = _unsplashController.text.trim() == key;
+    if (current && result == KeyCheck.valid) {
+      await _settings.setUnsplashKey(key);
+    }
+    if (!mounted) return;
+    setState(() {
+      _checkingUnsplash = false;
+      if (current) _unsplashStatus = result;
     });
   }
 
@@ -589,7 +614,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _unsplashController,
-                      onChanged: (value) => _settings.setUnsplashKey(value),
+                      onChanged: (_) {
+                        setState(() => _unsplashStatus = null);
+                        _unsplashTimer?.cancel();
+                        _unsplashTimer = Timer(_saveDelay, _commitUnsplash);
+                      },
                       autocorrect: false,
                       enableSuggestions: false,
                       decoration: InputDecoration(
@@ -602,10 +631,23 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                         ),
                         labelText: 'Unsplash access key (optional)',
-                        helperText:
-                            'Lets you pick food photos from Unsplash. Create a '
-                            'free app at unsplash.com/developers and paste its '
-                            'Access Key (not the Secret key).',
+                        errorText: switch (_unsplashStatus) {
+                          KeyCheck.invalid =>
+                            'Unsplash rejected this key. Use the Access Key, '
+                                'not the Secret key. Not saved.',
+                          KeyCheck.unreachable =>
+                            'Could not reach Unsplash to check the key. '
+                                'Not saved.',
+                          _ => null,
+                        },
+                        errorMaxLines: 3,
+                        helperText: _checkingUnsplash
+                            ? 'Checking the key…'
+                            : _unsplashStatus == KeyCheck.valid
+                            ? 'Key works and is saved ✓'
+                            : 'Lets you pick food photos from Unsplash. Create '
+                                  'a free app at unsplash.com/developers and '
+                                  'paste its Access Key (not the Secret key).',
                         helperMaxLines: 3,
                         border: OutlineInputBorder(),
                       ),

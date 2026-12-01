@@ -99,10 +99,7 @@ class _ExportPageState extends State<ExportPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path)],
-          text: 'Repfuel backup',
-        ),
+        ShareParams(files: [XFile(file.path)], text: 'Repfuel backup'),
       );
     } catch (e) {
       if (!mounted) return;
