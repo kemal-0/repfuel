@@ -1,6 +1,8 @@
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/diary/diary_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
@@ -93,20 +95,45 @@ void main() {
       expect((await diary.itemsForDay(source)).length, 1);
     });
 
-    test('photos belong to their meal and day', () async {
+    test('a custom day target survives a settings refresh', () async {
+      await diary.setDayGoal(source, calories: 3200, protein: 150);
+      await diary.refreshGoal(source);
+      final goal = await diary.goalFor(source);
+      expect(goal.calories, 3200);
+      expect(goal.custom, isTrue);
+      await diary.clearDayGoal(source);
+      expect((await diary.goalFor(source)).custom, isFalse);
+    });
+
+    test('My food only shows while the food exists', () async {
       final db = await AppDatabase.instance.database;
-      await db.delete('meal_photos');
-      await db.insert('meal_photos', {
-        'day': '2026-03-02',
-        'meal': 'breakfast',
-        'image_path': 'a.jpg',
-        'taken_at': 1,
+      final id = await db.insert('foods', {
+        'name': 'Oats',
+        'calories_per_100g': 380,
+        'source': 'user',
       });
-      final photos = await diary.photosForDay(source);
-      expect(photos['breakfast']!.single.imagePath, 'a.jpg');
-      expect(await diary.photosForDay(target), isEmpty);
-      await diary.removeMealPhoto(photos['breakfast']!.single);
-      expect(await diary.photosForDay(source), isEmpty);
+      await diary.add(
+        FoodEntry.ofFood(
+          Food.fromMap((await db.query('foods', where: 'id = $id')).first),
+          grams: 80,
+          loggedAt: source,
+          meal: 'Breakfast',
+        ),
+      );
+      var oats = (await diary.itemsForDay(source)).last;
+      expect(oats.inFoods, isTrue);
+      expect(oats.timeLabel, '08:30');
+      await db.delete('foods', where: 'id = ?', whereArgs: [id]);
+      oats = (await diary.itemsForDay(source)).last;
+      expect(oats.inFoods, isFalse);
+      expect(oats.tags, isEmpty);
+    });
+
+    test('only today and yesterday are editable', () {
+      final now = DateTime(2026, 3, 10, 9);
+      expect(isEditableDay(DateTime(2026, 3, 10), now: now), isTrue);
+      expect(isEditableDay(DateTime(2026, 3, 9), now: now), isTrue);
+      expect(isEditableDay(DateTime(2026, 3, 8), now: now), isFalse);
     });
 
     test('today is not judged yet', () async {

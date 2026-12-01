@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:custom_tracker/shared/amount_unit.dart';
+import 'package:custom_tracker/shared/food_category.dart';
 
 enum FoodSource {
   off,
@@ -11,7 +12,6 @@ enum FoodSource {
 
   String get wire => name;
 
-  String? get label => this == FoodSource.user ? 'Mine' : null;
 }
 
 Map<String, double>? decodeMicros(Object? value) {
@@ -32,7 +32,6 @@ class Food {
   const Food({
     this.id,
     required this.name,
-    this.brand,
     this.barcode,
     this.imageUrl,
     this.imagePath,
@@ -44,12 +43,15 @@ class Food {
     this.basis = FoodBasis.grams,
     this.pieceSize,
     this.micros,
+    this.category,
+    this.cupGrams,
+    this.parentId,
+    this.variant,
   });
 
   factory Food.fromMap(Map<String, Object?> map) => Food(
     id: map['id'] as int?,
     name: map['name'] as String,
-    brand: map['brand'] as String?,
     barcode: map['barcode'] as String?,
     imageUrl: map['image_url'] as String?,
     imagePath: map['image_path'] as String?,
@@ -61,11 +63,14 @@ class Food {
     basis: FoodBasis.parse(map['basis']),
     pieceSize: (map['piece_grams'] as num?)?.toDouble(),
     micros: decodeMicros(map['micros']),
+    category: FoodCategory.parse(map['category']),
+    cupGrams: (map['cup_grams'] as num?)?.toDouble(),
+    parentId: map['parent_id'] as int?,
+    variant: map['variant'] as String?,
   );
 
   final int? id;
   final String name;
-  final String? brand;
   final String? barcode;
   final String? imageUrl;
   final String? imagePath;
@@ -77,6 +82,15 @@ class Food {
   final FoodBasis basis;
   final double? pieceSize;
   final Map<String, double>? micros;
+  final FoodCategory? category;
+  final double? cupGrams;
+  final int? parentId;
+  final String? variant;
+
+  String get displayName {
+    final label = variant?.trim();
+    return label == null || label.isEmpty ? name : '$name ($label)';
+  }
 
   bool get isCustom => source == FoodSource.user;
 
@@ -89,27 +103,40 @@ class Food {
 
   double caloriesFor(double grams) => caloriesPer100g * grams / 100.0;
 
-  Food copyWith({int? id, String? imagePath, double? pieceSize}) => Food(
+  Food copyWith({
+    int? id,
+    String? name,
+    String? imagePath,
+    double? pieceSize,
+    FoodCategory? category,
+    double? cupGrams,
+    int? parentId,
+    String? variant,
+    Per100? per100,
+    Map<String, double>? micros,
+  }) => Food(
     id: id ?? this.id,
-    name: name,
-    brand: brand,
+    name: name ?? this.name,
     barcode: barcode,
     imageUrl: imageUrl,
     imagePath: imagePath ?? this.imagePath,
-    caloriesPer100g: caloriesPer100g,
-    proteinPer100g: proteinPer100g,
-    carbsPer100g: carbsPer100g,
-    fatPer100g: fatPer100g,
+    caloriesPer100g: per100?.calories ?? caloriesPer100g,
+    proteinPer100g: per100?.protein ?? proteinPer100g,
+    carbsPer100g: per100?.carbs ?? carbsPer100g,
+    fatPer100g: per100?.fat ?? fatPer100g,
     source: source,
     basis: basis,
     pieceSize: pieceSize ?? this.pieceSize,
-    micros: micros,
+    micros: micros ?? this.micros,
+    category: category ?? this.category,
+    cupGrams: cupGrams ?? this.cupGrams,
+    parentId: parentId ?? this.parentId,
+    variant: variant ?? this.variant,
   );
 
   Map<String, Object?> toMap() => {
     'id': id,
     'name': name,
-    'brand': brand,
     'barcode': barcode,
     'image_url': imageUrl,
     'image_path': imagePath,
@@ -121,5 +148,9 @@ class Food {
     'basis': basis.wire,
     'piece_grams': pieceSize,
     'micros': encodeMicros(micros),
+    'category': category?.name,
+    'cup_grams': cupGrams,
+    'parent_id': parentId,
+    'variant': variant,
   };
 }

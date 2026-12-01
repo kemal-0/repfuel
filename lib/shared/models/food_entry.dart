@@ -3,6 +3,18 @@ import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/meal_name.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 
+enum EntryOrigin {
+  ai('AI estimate'),
+  preset('Preset');
+
+  const EntryOrigin(this.label);
+
+  final String label;
+
+  static EntryOrigin? parse(Object? value) =>
+      EntryOrigin.values.where((origin) => origin.name == value).firstOrNull;
+}
+
 class FoodEntry {
   const FoodEntry({
     this.id,
@@ -11,7 +23,6 @@ class FoodEntry {
     required this.grams,
     required this.loggedAt,
     required this.name,
-    this.brand,
     this.isCustom = false,
     this.isText = false,
     this.basis = FoodBasis.grams,
@@ -22,6 +33,8 @@ class FoodEntry {
     this.micros,
     this.enteredAmount,
     this.enteredUnit,
+    this.origin,
+    this.originLabel,
   });
 
   factory FoodEntry.ofFood(
@@ -31,13 +44,14 @@ class FoodEntry {
     String? meal,
     double? enteredAmount,
     AmountUnit? enteredUnit,
+    EntryOrigin? origin,
+    String? originLabel,
   }) => FoodEntry(
     foodId: food.id,
     meal: meal,
     grams: grams,
     loggedAt: loggedAt,
-    name: food.name,
-    brand: food.brand,
+    name: food.displayName,
     isCustom: food.isCustom,
     basis: food.basis,
     caloriesPer100g: food.caloriesPer100g,
@@ -47,6 +61,8 @@ class FoodEntry {
     micros: food.micros,
     enteredAmount: enteredAmount,
     enteredUnit: enteredUnit,
+    origin: origin,
+    originLabel: originLabel,
   );
 
   factory FoodEntry.text({
@@ -75,7 +91,6 @@ class FoodEntry {
   final double grams;
   final DateTime loggedAt;
   final String name;
-  final String? brand;
   final bool isCustom;
   final bool isText;
   final FoodBasis basis;
@@ -86,6 +101,8 @@ class FoodEntry {
   final Map<String, double>? micros;
   final double? enteredAmount;
   final AmountUnit? enteredUnit;
+  final EntryOrigin? origin;
+  final String? originLabel;
 
   static String dayKeyFor(DateTime date) => dayKey(date);
 
@@ -96,7 +113,6 @@ class FoodEntry {
     'logged_at': loggedAt.millisecondsSinceEpoch,
     'day': dayKey(loggedAt),
     'name': name,
-    'brand': brand,
     'is_custom': isCustom ? 1 : 0,
     'is_text': isText ? 1 : 0,
     'basis': basis.wire,
@@ -107,5 +123,7 @@ class FoodEntry {
     'micros': encodeMicros(micros),
     'entered_amount': enteredAmount,
     'entered_unit': enteredUnit?.name,
+    'origin': origin?.name,
+    'origin_label': originLabel,
   };
 }

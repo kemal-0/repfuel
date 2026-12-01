@@ -29,6 +29,9 @@ class SettingsStore {
   static const _kAiProvider = 'ai_provider';
   static const _kSetupDone = 'setup_done';
   static const _kLegacyApiKey = 'deepseek_api_key';
+  static const _kMealNames = 'meal_names';
+  static const _kRestDayCalories = 'rest_day_calories';
+  static const _kUnsplashKey = 'unsplash_access_key';
 
   static const _secure = FlutterSecureStorage();
 
@@ -186,6 +189,61 @@ class SettingsStore {
     } else {
       await prefs.setString(key, model);
     }
+  }
+
+  Future<String> aiFastModel(AiProvider provider) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('ai_fast_model_${provider.name}') ??
+        provider.defaultFastModel;
+  }
+
+  Future<void> setAiFastModel(AiProvider provider, String model) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'ai_fast_model_${provider.name}';
+    if (model.isEmpty || model == provider.defaultFastModel) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, model);
+    }
+  }
+
+  static const defaultMealNames = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+
+  Future<List<String>> mealNames() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_kMealNames) ?? defaultMealNames;
+  }
+
+  Future<void> setMealNames(List<String> names) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_kMealNames, names);
+    _bump();
+  }
+
+  Future<int?> restDayCalories() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_kRestDayCalories);
+  }
+
+  Future<void> setRestDayCalories(int? value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value == null || value <= 0) {
+      await prefs.remove(_kRestDayCalories);
+    } else {
+      await prefs.setInt(_kRestDayCalories, value);
+    }
+    _bump();
+  }
+
+  Future<String?> unsplashKey() => _secure.read(key: _kUnsplashKey);
+
+  Future<void> setUnsplashKey(String value) async {
+    if (value.trim().isEmpty) {
+      await _secure.delete(key: _kUnsplashKey);
+    } else {
+      await _secure.write(key: _kUnsplashKey, value: value.trim());
+    }
+    _bump();
   }
 
   Future<bool> setupDone() async {

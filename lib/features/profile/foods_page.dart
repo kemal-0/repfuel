@@ -20,6 +20,7 @@ class _FoodsPageState extends State<FoodsPage> {
   final _filter = TextEditingController();
 
   List<Food> _foods = const [];
+  Map<int, int> _eaten = const {};
   bool _loading = true;
 
   @override
@@ -35,10 +36,12 @@ class _FoodsPageState extends State<FoodsPage> {
   }
 
   Future<void> _load() async {
-    final foods = await _repository.allFoods();
+    final foods = await _repository.rootFoods();
+    final eaten = await _repository.timesEatenAll();
     if (!mounted) return;
     setState(() {
       _foods = foods;
+      _eaten = eaten;
       _loading = false;
     });
   }
@@ -67,7 +70,7 @@ class _FoodsPageState extends State<FoodsPage> {
   }
 
   Future<void> _delete(Food food) async {
-    final count = await _repository.entryCountFor(food.id!);
+    final count = await _repository.timesEaten(food.id!);
     if (!mounted) return;
 
     final confirmed = await showDialog<bool>(
@@ -153,12 +156,13 @@ class _FoodsPageState extends State<FoodsPage> {
                             final bad = isImplausibleEnergy(
                               food.caloriesPer100g,
                             );
+                            final eaten = _eaten[food.id] ?? 0;
                             return ListTile(
                               leading: FoodThumb(food: food),
                               title: Text(food.name),
                               subtitle: Text(
-                                '${food.brand ?? 'No brand'} · '
                                 '${food.caloriesPer100g.round()} kcal / 100 ${food.basis.label}'
+                                ' · eaten ${eaten}x'
                                 '${bad ? '  ·  looks wrong' : ''}',
                                 style: bad
                                     ? TextStyle(color: theme.colorScheme.error)

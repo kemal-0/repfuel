@@ -115,6 +115,19 @@ void main() {
       expect(AmountUnit.litres.toBase(1.5), 1500);
       expect(AmountUnit.ounces.toBase(1), closeTo(28.35, 0.01));
       expect(AmountUnit.pieces.toBase(2, pieceSize: 60), 120);
+      expect(AmountUnit.cups.toBase(1), 250);
+      expect(AmountUnit.tablespoons.toBase(2), 30);
+      expect(AmountUnit.cups.toBase(1, cupGrams: 90), 90);
+      expect(AmountUnit.tablespoons.toBase(1, cupGrams: 250), 15);
+      expect(AmountUnit.cups.fromBase(45, cupGrams: 90), 0.5);
+      expect(
+        AmountUnit.forBasis(FoodBasis.grams),
+        isNot(contains(AmountUnit.cups)),
+      );
+      expect(
+        AmountUnit.forBasis(FoodBasis.grams, cupGrams: 90),
+        contains(AmountUnit.cups),
+      );
     });
 
     test('offers units matching the food', () {

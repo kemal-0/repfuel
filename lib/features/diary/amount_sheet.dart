@@ -1,4 +1,6 @@
+import 'package:custom_tracker/app/brand.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
+import 'package:custom_tracker/shared/models/food.dart';
 import 'package:flutter/material.dart';
 
 class AmountResult {
@@ -7,12 +9,16 @@ class AmountResult {
     required this.amount,
     required this.unit,
     this.newPieceSize,
+    this.food,
+    this.time,
   });
 
   final double base;
   final double amount;
   final AmountUnit unit;
   final double? newPieceSize;
+  final Food? food;
+  final TimeOfDay? time;
 }
 
 Future<AmountResult?> showAmountSheet({
@@ -21,8 +27,14 @@ Future<AmountResult?> showAmountSheet({
   required FoodBasis basis,
   required Per100 per100,
   double? pieceSize,
+  double? cupGrams,
   double? initialAmount,
   AmountUnit? initialUnit,
+  List<Food> variants = const [],
+  Food? selected,
+  bool savesPieceSize = false,
+  TimeOfDay? time,
+  String action = 'Save',
 }) => showModalBottomSheet<AmountResult>(
   context: context,
   isScrollControlled: true,
@@ -32,8 +44,14 @@ Future<AmountResult?> showAmountSheet({
     basis: basis,
     per100: per100,
     pieceSize: pieceSize,
+    cupGrams: cupGrams,
     initialAmount: initialAmount,
     initialUnit: initialUnit,
+    variants: variants,
+    selected: selected,
+    savesPieceSize: savesPieceSize,
+    time: time,
+    action: action,
   ),
 );
 
@@ -43,32 +61,56 @@ class _AmountSheet extends StatefulWidget {
     required this.basis,
     required this.per100,
     required this.pieceSize,
+    required this.cupGrams,
     required this.initialAmount,
     required this.initialUnit,
+    required this.variants,
+    required this.selected,
+    required this.savesPieceSize,
+    required this.time,
+    required this.action,
   });
 
   final String title;
   final FoodBasis basis;
   final Per100 per100;
   final double? pieceSize;
+  final double? cupGrams;
   final double? initialAmount;
   final AmountUnit? initialUnit;
+  final List<Food> variants;
+  final Food? selected;
+  final bool savesPieceSize;
+  final TimeOfDay? time;
+  final String action;
 
   @override
   State<_AmountSheet> createState() => _AmountSheetState();
 }
 
 class _AmountSheetState extends State<_AmountSheet> {
-  late AmountUnit _unit =
-      widget.initialUnit ??
-      (widget.pieceSize != null
-          ? AmountUnit.pieces
-          : AmountUnit.forBasis(widget.basis).first);
+  late Food? _food = widget.selected;
+  late TimeOfDay? _time = widget.time;
+
+  double? get _knownPiece => _food?.pieceSize ?? widget.pieceSize;
+  double? get _cupGrams => widget.basis == FoodBasis.grams
+      ? (_food?.cupGrams ?? widget.cupGrams)
+      : null;
+  Per100 get _per100 => _food?.per100 ?? widget.per100;
+
+  List<AmountUnit> get _units =>
+      AmountUnit.forBasis(widget.basis, cupGrams: _cupGrams);
+
+  late AmountUnit _unit = _initialUnit();
+
+  AmountUnit _initialUnit() {
+    final initial = widget.initialUnit;
+    if (initial != null && _units.contains(initial)) return initial;
+    return _knownPiece != null ? AmountUnit.pieces : _units.first;
+  }
 
   late final _amount = TextEditingController(
-    text: _format(
-      widget.initialAmount ?? (_unit == AmountUnit.pieces ? 1 : 100),
-    ),
+    text: _format(widget.initialAmount ?? _defaultAmount(_unit)),
   );
   final _pieceSize = TextEditingController();
 
@@ -79,26 +121,68 @@ class _AmountSheetState extends State<_AmountSheet> {
     super.dispose();
   }
 
-  static String _format(double value) => value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toStringAsFixed(1);
+  static double _defaultAmount(AmountUnit unit) => switch (unit) {
+    AmountUnit.grams || AmountUnit.millilitres => 100,
+    AmountUnit.ounces || AmountUnit.fluidOunces => 4,
+    _ => 1,
+  };
+
+  static String _format(double value) {
+    if (value == value.roundToDouble()) return value.round().toString();
+    final fixed = value.toStringAsFixed(value < 10 ? 2 : 1);
+    return fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
 
   static double? _parse(String text) {
     final value = double.tryParse(text.trim().replaceAll(',', '.'));
     return value == null || value <= 0 ? null : value;
   }
 
-  bool get _needsPieceSize =>
-      _unit == AmountUnit.pieces && widget.pieceSize == null;
+  bool get _needsPieceSize => _unit == AmountUnit.pieces && _knownPiece == null;
 
-  double? get _effectivePieceSize =>
-      widget.pieceSize ?? _parse(_pieceSize.text);
+  double? get _effectivePieceSize => _knownPiece ?? _parse(_pieceSize.text);
 
-  double? get _base {
-    final amount = _parse(_amount.text);
+  double? _baseFor(AmountUnit unit, double? amount) {
     if (amount == null) return null;
-    if (_unit == AmountUnit.pieces && _effectivePieceSize == null) return null;
-    return _unit.toBase(amount, pieceSize: _effectivePieceSize);
+    if (unit == AmountUnit.pieces && _effectivePieceSize == null) return null;
+    return unit.toBase(
+      amount,
+      pieceSize: _effectivePieceSize,
+      cupGrams: _cupGrams,
+    );
+  }
+
+  double? get _base => _baseFor(_unit, _parse(_amount.text));
+
+  void _switchUnit(AmountUnit unit) {
+    final base = _base;
+    setState(() {
+      _unit = unit;
+      final converted = base == null
+          ? null
+          : unit.fromBase(
+              base,
+              pieceSize: _effectivePieceSize,
+              cupGrams: _cupGrams,
+            );
+      final value = converted == null || converted <= 0
+          ? _defaultAmount(unit)
+          : converted;
+      final quarter = (value * 4).round() / 4;
+      _amount.text = _format(
+        unit == AmountUnit.grams || unit == AmountUnit.millilitres
+            ? value.roundToDouble()
+            : (quarter > 0 ? quarter : value),
+      );
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _time ?? TimeOfDay.now(),
+    );
+    if (picked != null) setState(() => _time = picked);
   }
 
   void _submit() {
@@ -111,6 +195,8 @@ class _AmountSheetState extends State<_AmountSheet> {
         amount: amount,
         unit: _unit,
         newPieceSize: _needsPieceSize ? _effectivePieceSize : null,
+        food: _food,
+        time: _time,
       ),
     );
   }
@@ -118,46 +204,89 @@ class _AmountSheetState extends State<_AmountSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brand = Brand.of(context);
     final base = _base;
+    final per100 = _per100;
     double part(double per) => per * (base ?? 0) / 100;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.title, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(widget.title, style: theme.textTheme.titleLarge),
+              ),
+              if (widget.time != null)
+                ActionChip(
+                  avatar: const Icon(Icons.schedule, size: 16),
+                  label: Text(_time!.format(context)),
+                  onPressed: _pickTime,
+                ),
+            ],
+          ),
+          if (widget.variants.length > 1) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final variant in widget.variants)
+                  ChoiceChip(
+                    label: Text(variant.variant ?? 'Default'),
+                    selected: _food?.id == variant.id,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _food = variant),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
           TextField(
             controller: _amount,
             autofocus: true,
+            style: theme.textTheme.headlineMedium,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _submit(),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Amount',
-              border: OutlineInputBorder(),
+              suffixText: _unit.label,
             ),
           ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
+            runSpacing: 4,
             children: [
-              for (final unit in AmountUnit.forBasis(widget.basis))
+              for (final unit in _units)
                 ChoiceChip(
                   label: Text(unit.label),
                   selected: _unit == unit,
                   showCheckmark: false,
-                  onSelected: (_) => setState(() => _unit = unit),
+                  onSelected: (_) => _switchUnit(unit),
                 ),
             ],
           ),
+          if (_unit.isSpoonOrCup)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                widget.basis == FoodBasis.grams
+                    ? '1 cup (250 ml) of this weighs '
+                          '${_cupGrams!.round()} g'
+                    : '1 cup is 250 ml, 1 tbsp 15 ml, 1 tsp 5 ml',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
           if (_needsPieceSize) ...[
             const SizedBox(height: 12),
             TextField(
@@ -169,28 +298,55 @@ class _AmountSheetState extends State<_AmountSheet> {
               decoration: InputDecoration(
                 labelText: 'One piece is',
                 suffixText: widget.basis.label,
-                helperText: 'Saved with this food for next time',
-                border: const OutlineInputBorder(),
+                helperText: widget.savesPieceSize
+                    ? 'Saved with this food for next time'
+                    : 'Used for this entry only',
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          Text(
-            base == null
-                ? 'Enter an amount'
-                : '${part(widget.per100.calories).round()} kcal  ·  '
-                      'P ${part(widget.per100.protein).round()} g  ·  '
-                      'C ${part(widget.per100.carbs).round()} g  ·  '
-                      'F ${part(widget.per100.fat).round()} g',
-            style: theme.textTheme.bodyMedium,
+          const SizedBox(height: 16),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: Row(
+              key: ValueKey(base == null),
+              children: base == null
+                  ? [Text('Enter an amount', style: theme.textTheme.bodyMedium)]
+                  : [
+                      Text(
+                        '${part(per100.calories).round()} kcal',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      const Spacer(),
+                      _Macro('P', part(per100.protein), brand.protein),
+                      _Macro('C', part(per100.carbs), brand.carbs),
+                      _Macro('F', part(per100.fat), brand.fat),
+                    ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           FilledButton(
             onPressed: base == null ? null : _submit,
-            child: const Text('Save'),
+            child: Text(widget.action),
           ),
         ],
       ),
     );
   }
+}
+
+class _Macro extends StatelessWidget {
+  const _Macro(this.label, this.grams, this.color);
+
+  final String label;
+  final double grams;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 12),
+    child: Text(
+      '$label ${grams.round()} g',
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+    ),
+  );
 }

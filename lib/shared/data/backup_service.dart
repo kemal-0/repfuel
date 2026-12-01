@@ -30,7 +30,7 @@ class BackupException implements Exception {
 enum BackupSection {
   foods('Food database'),
   diary('Diary'),
-  images('Food and meal photos'),
+  images('Food and preset photos'),
   weights('Weights'),
   measurements('Measurements'),
   training('Training'),
@@ -108,7 +108,7 @@ class BackupService {
 
   static final BackupService instance = BackupService._();
 
-  static const _formatVersion = 4;
+  static const _formatVersion = 5;
 
   final _db = AppDatabase.instance;
   final _settings = SettingsStore.instance;
@@ -127,7 +127,9 @@ class BackupService {
     final dir = await getTemporaryDirectory();
     final stamp = dayKey(DateTime.now());
     final ext = passphrase.isEmpty ? 'zip' : 'cctb';
-    final file = File('${dir.path}/personal-training-tracker-backup-$stamp.$ext');
+    final file = File(
+      '${dir.path}/personal-training-tracker-backup-$stamp.$ext',
+    );
     await file.writeAsBytes(bytes);
     return file;
   }
@@ -162,15 +164,19 @@ class BackupService {
     try {
       unpacked = await Isolate.run(() => _unpack(bytes, passphrase));
     } catch (_) {
-      throw BackupException('That file is not a Personal Training Tracker backup.');
+      throw BackupException(
+        'That file is not a Personal Training Tracker backup.',
+      );
     }
     final error = unpacked.error;
     if (error != null) throw BackupException(error);
     return _plan(unpacked.doc!, unpacked.images);
   }
 
-  Future<BackupSummary> import(List<int> bytes, {String passphrase = ''}) async =>
-      restore(await read(bytes, passphrase: passphrase));
+  Future<BackupSummary> import(
+    List<int> bytes, {
+    String passphrase = '',
+  }) async => restore(await read(bytes, passphrase: passphrase));
 
   Future<BackupSummary> restore(BackupPlan plan) async {
     final doc = plan.doc;
@@ -210,7 +216,6 @@ class BackupService {
         if (sections.contains(BackupSection.diary)) {
           await txn.delete('entries', where: clause, whereArgs: args);
           await txn.delete('day_goals', where: clause, whereArgs: args);
-          await txn.delete('meal_photos', where: clause, whereArgs: args);
         }
         if (sections.contains(BackupSection.weights)) {
           await txn.delete('weights', where: clause, whereArgs: args);
@@ -218,7 +223,12 @@ class BackupService {
 
         var foodMap = <Object?, int>{};
         if (foodsFull) {
-          await _replaceFoods(txn, foods);
+          await _replaceFoods(
+            txn,
+            foods,
+            table('presets'),
+            table('preset_items'),
+          );
         } else if (foods.isNotEmpty) {
           foodMap = await _mergeFoods(txn, foods);
         }
@@ -235,10 +245,10 @@ class BackupService {
                 : foodsFull
                 ? (valid.contains(id) ? id : null)
                 : foodMap[id];
-            await txn.insert('entries', {
-              ...entry,
-              'food_id': link,
-            }..remove('id'));
+            await txn.insert(
+              'entries',
+              {...entry, 'food_id': link}..remove('id'),
+            );
           }
           for (final row in table('day_goals')) {
             await txn.insert(
@@ -248,12 +258,6 @@ class BackupService {
             );
           }
           restoredEntries = entries.length;
-        }
-
-        if (sections.contains(BackupSection.diary)) {
-          for (final row in table('meal_photos')) {
-            await txn.insert('meal_photos', {...row}..remove('id'));
-          }
         }
 
         if (sections.contains(BackupSection.weights)) {
@@ -274,12 +278,7 @@ class BackupService {
         }
 
         if (sections.contains(BackupSection.training)) {
-          restoredSets = await _restoreTraining(
-            txn,
-            training,
-            clause,
-            args,
-          );
+          restoredSets = await _restoreTraining(txn, training, clause, args);
         }
       });
     } on DatabaseException catch (e) {
@@ -307,14 +306,20 @@ class BackupService {
     );
   }
 
-  Future<void> _replaceFoods(Transaction txn, List<Row> foods) async {
+  Future<void> _replaceFoods(
+    Transaction txn,
+    List<Row> foods,
+    List<Row> presets,
+    List<Row> items,
+  ) async {
     final links = await txn.query(
       'entries',
       columns: ['id', 'food_id'],
       where: 'food_id IS NOT NULL',
     );
+    await txn.delete('presets');
     await txn.delete('foods');
-    for (final row in foods) {
+    for (final row in _parentsFirst(foods)) {
       await txn.insert('foods', row);
     }
     final ids = {for (final row in foods) row['id']};
@@ -329,12 +334,62 @@ class BackupService {
       );
     }
     await batch.commit(noResult: true);
+
+    final presetMap = <Object?, int>{};
+    for (final preset in presets) {
+      presetMap[preset['id']] = await txn.insert(
+        'presets',
+        {...preset}..remove('id'),
+      );
+    }
+    for (final item in items) {
+      final presetId = presetMap[item['preset_id']];
+      if (presetId == null || !ids.contains(item['food_id'])) continue;
+      await txn.insert(
+        'preset_items',
+        {...item, 'preset_id': presetId}..remove('id'),
+      );
+    }
   }
 
-  Future<Map<Object?, int>> _mergeFoods(Transaction txn, List<Row> foods) async {
+  static List<Row> _parentsFirst(List<Row> foods) {
+    final ids = {for (final row in foods) row['id']};
+    final done = <Object?>{};
+    final ordered = <Row>[];
+    var pending = [
+      for (final row in foods)
+        ids.contains(row['parent_id']) ? row : {...row, 'parent_id': null},
+    ];
+    while (pending.isNotEmpty) {
+      final next = <Row>[];
+      for (final row in pending) {
+        final parent = row['parent_id'];
+        if (parent == null || done.contains(parent)) {
+          ordered.add(row);
+          done.add(row['id']);
+        } else {
+          next.add(row);
+        }
+      }
+      if (next.length == pending.length) {
+        ordered.addAll([
+          for (final row in next) {...row, 'parent_id': null},
+        ]);
+        break;
+      }
+      pending = next;
+    }
+    return ordered;
+  }
+
+  Future<Map<Object?, int>> _mergeFoods(
+    Transaction txn,
+    List<Row> foods,
+  ) async {
     final map = <Object?, int>{};
-    for (final row in foods) {
+    for (final row in _parentsFirst(foods)) {
       final barcode = row['barcode'] as String?;
+      final parent = row['parent_id'] == null ? null : map[row['parent_id']];
       List<Row> hit = const [];
       if (barcode != null && barcode.isNotEmpty) {
         hit = await txn.query(
@@ -344,11 +399,19 @@ class BackupService {
           whereArgs: [barcode],
         );
       }
-      if (hit.isEmpty) {
+      if (hit.isEmpty && parent != null) {
         hit = await txn.query(
           'foods',
           columns: ['id', 'image_path'],
-          where: 'id = ? AND name = ?',
+          where: 'parent_id = ? AND variant IS ?',
+          whereArgs: [parent, row['variant']],
+        );
+      }
+      if (hit.isEmpty && parent == null) {
+        hit = await txn.query(
+          'foods',
+          columns: ['id', 'image_path'],
+          where: 'id = ? AND name = ? AND parent_id IS NULL',
           whereArgs: [row['id'], row['name']],
         );
       }
@@ -369,10 +432,14 @@ class BackupService {
         }
         continue;
       }
-      map[row['id']] = await txn.insert('foods', {
-        ...row,
-        'barcode': barcode == null || barcode.isEmpty ? null : barcode,
-      }..remove('id'));
+      map[row['id']] = await txn.insert(
+        'foods',
+        {
+          ...row,
+          'barcode': barcode == null || barcode.isEmpty ? null : barcode,
+          'parent_id': parent,
+        }..remove('id'),
+      );
     }
     return map;
   }
@@ -402,10 +469,10 @@ class BackupService {
     for (final row in rows) {
       final typeId = map[row['type_id']];
       if (typeId == null) continue;
-      await txn.insert('measurements', {
-        ...row,
-        'type_id': typeId,
-      }..remove('id'));
+      await txn.insert(
+        'measurements',
+        {...row, 'type_id': typeId}..remove('id'),
+      );
       count++;
     }
     return count;
@@ -419,7 +486,13 @@ class BackupService {
   ) async {
     var keptLogs = <Row>[];
     var keptDefs = <Row>[];
+    var keptWorkouts = <Row>[];
     if (clause != null) {
+      keptWorkouts = await txn.query(
+        'workouts',
+        where: 'NOT ($clause)',
+        whereArgs: args,
+      );
       keptLogs = await txn.query(
         'set_logs',
         where: 'NOT ($clause)',
@@ -428,6 +501,7 @@ class BackupService {
       keptDefs = await txn.query('exercise_defs');
     }
     await txn.delete('set_logs');
+    await txn.delete('workouts');
     await txn.delete('exercises');
     await txn.delete('exercise_defs');
     await txn.delete('program_days');
@@ -442,9 +516,26 @@ class BackupService {
         await txn.insert(name, row);
       }
     }
+    final workoutMap = <Object?, int>{};
+    for (final row in training('workouts')) {
+      workoutMap[row['id']] = await txn.insert(
+        'workouts',
+        {...row}..remove('id'),
+      );
+    }
     final logs = training('set_logs');
     for (final row in logs) {
-      await txn.insert('set_logs', {...row}..remove('id'));
+      final workout = row['workout_id'];
+      await txn.insert(
+        'set_logs',
+        {...row, 'workout_id': workout == null ? null : workoutMap[workout]}
+          ..remove('id'),
+      );
+    }
+
+    final keptMap = <Object?, int>{};
+    for (final row in keptWorkouts) {
+      keptMap[row['id']] = await txn.insert('workouts', {...row}..remove('id'));
     }
 
     final oldDefs = {for (final def in keptDefs) def['id']: def};
@@ -453,7 +544,15 @@ class BackupService {
       final old = oldDefs[log['def_id']];
       if (old == null) continue;
       final id = remap[old['id']] ??= await _defFor(txn, old);
-      await txn.insert('set_logs', {...log, 'def_id': id}..remove('id'));
+      final workout = log['workout_id'];
+      await txn.insert(
+        'set_logs',
+        {
+          ...log,
+          'def_id': id,
+          'workout_id': workout == null ? null : keptMap[workout],
+        }..remove('id'),
+      );
     }
     return logs.length;
   }
@@ -487,6 +586,14 @@ class BackupService {
     if (tolerance is int) await _settings.setGoalTolerance(tolerance);
     final volume = settings['volumeTracking'];
     if (volume is bool) await _settings.setVolumeTracking(volume);
+    final meals = settings['mealNames'];
+    if (meals is List && meals.isNotEmpty) {
+      await _settings.setMealNames([for (final name in meals) '$name']);
+    }
+    if (settings.containsKey('restDayCalories')) {
+      final rest = settings['restDayCalories'];
+      await _settings.setRestDayCalories(rest is int ? rest : null);
+    }
     for (final unit in WeightUnit.values) {
       if (unit.name == settings['weightUnit']) {
         await _settings.setWeightUnit(unit);
@@ -538,7 +645,10 @@ class BackupService {
       'format': _formatVersion,
       'exportedAt': DateTime.now().toIso8601String(),
       'manifest': {
-        'sections': [for (final s in BackupSection.values) if (sections.contains(s)) s.name],
+        'sections': [
+          for (final s in BackupSection.values)
+            if (sections.contains(s)) s.name,
+        ],
         'from': from,
         'to': to,
       },
@@ -564,12 +674,24 @@ class BackupService {
               whereArgs: diary && clause != null ? args : null,
             );
     }
-    if (foods.isNotEmpty) payload['foods'] = foods;
+    final foodRows = await _withParents(db, foods);
+    if (foodRows.isNotEmpty) payload['foods'] = foodRows;
+
+    List<Row> presets = const [];
+    if (sections.contains(BackupSection.foods)) {
+      presets = await db.query('presets', orderBy: 'position, id');
+      payload['presets'] = presets;
+      payload['preset_items'] = await db.query(
+        'preset_items',
+        orderBy: 'preset_id, position, id',
+      );
+    } else if (images) {
+      presets = await db.query('presets');
+    }
 
     if (diary) {
       payload['entries'] = await dated('entries');
       payload['day_goals'] = await dated('day_goals');
-      payload['meal_photos'] = await dated('meal_photos');
     }
     if (sections.contains(BackupSection.weights)) {
       payload['weights'] = await dated('weights');
@@ -583,7 +705,19 @@ class BackupService {
       payload['program_days'] = await db.query('program_days');
       payload['exercise_defs'] = await db.query('exercise_defs');
       payload['exercises'] = await db.query('exercises');
-      payload['set_logs'] = await dated('set_logs');
+      payload['workouts'] = await db.query(
+        'workouts',
+        where: clause == null ? 'saved = 1' : 'saved = 1 AND $clause',
+        whereArgs: args,
+      );
+      payload['set_logs'] = await db.query(
+        'set_logs',
+        where:
+            '(workout_id IS NULL OR workout_id IN '
+            '(SELECT id FROM workouts WHERE saved = 1))'
+            '${clause == null ? '' : ' AND $clause'}',
+        whereArgs: args,
+      );
     }
     if (sections.contains(BackupSection.settings)) {
       payload['settings'] = await _settingsPayload();
@@ -592,10 +726,7 @@ class BackupService {
     final files = <String, String>{};
     if (images) {
       final dir = await FoodImages.directory();
-      final owners = [
-        ...foods,
-        if (diary) ...(payload['meal_photos'] as List<Row>),
-      ];
+      final owners = [...foodRows, ...presets];
       for (final owner in owners) {
         final name = owner['image_path'];
         if (name is! String || name.isEmpty || name != p.basename(name)) {
@@ -608,6 +739,31 @@ class BackupService {
     return _Collected(payload, files);
   }
 
+  Future<List<Row>> _withParents(Database db, List<Row> foods) async {
+    final rows = [...foods];
+    final ids = {for (final row in rows) row['id']};
+    var missing = {
+      for (final row in rows)
+        if (row['parent_id'] != null && !ids.contains(row['parent_id']))
+          row['parent_id'],
+    };
+    while (missing.isNotEmpty) {
+      final found = await db.query(
+        'foods',
+        where: 'id IN (${List.filled(missing.length, '?').join(',')})',
+        whereArgs: missing.toList(),
+      );
+      rows.addAll(found);
+      ids.addAll(missing);
+      missing = {
+        for (final row in found)
+          if (row['parent_id'] != null && !ids.contains(row['parent_id']))
+            row['parent_id'],
+      };
+    }
+    return rows;
+  }
+
   Future<Map<String, Object?>> _settingsPayload() async {
     final theme = ThemeController.instance;
     int minutes(TimeOfDay t) => t.hour * 60 + t.minute;
@@ -618,6 +774,8 @@ class BackupService {
       'goalMode': (await _settings.goalMode()).name,
       'goalTolerance': await _settings.goalTolerance(),
       'volumeTracking': await _settings.volumeTracking(),
+      'mealNames': await _settings.mealNames(),
+      'restDayCalories': await _settings.restDayCalories(),
       'weightUnit': Units.weight.name,
       'lengthUnit': Units.length.name,
       'theme': {
@@ -634,7 +792,9 @@ class BackupService {
     final manifest = doc['manifest'];
     final legacy = manifest is! Map<String, Object?>;
     if (format is int && format > _formatVersion) {
-      throw BackupException('This backup was made by a newer version of the app.');
+      throw BackupException(
+        'This backup was made by a newer version of the app.',
+      );
     }
 
     final Set<BackupSection> sections;
@@ -642,7 +802,9 @@ class BackupService {
     String? to;
     if (legacy) {
       if (doc['foods'] is! List) {
-        throw BackupException('That file is not a Personal Training Tracker backup.');
+        throw BackupException(
+          'That file is not a Personal Training Tracker backup.',
+        );
       }
       sections = {
         BackupSection.foods,
@@ -674,7 +836,7 @@ class BackupService {
 
     final lines = <String>[
       if (sections.contains(BackupSection.foods))
-        'Food database: all current foods are replaced by ${count('foods')} from the file.'
+        'Food database: all current foods and presets are replaced by ${count('foods')} foods and ${count('presets')} presets from the file.'
       else if (count('foods') > 0)
         'Foods used by the file (${count('foods')}) are merged into your food database. None are deleted.',
       if (sections.contains(BackupSection.diary))
@@ -711,10 +873,7 @@ class BackupService {
       if (from != null) 'day >= ?',
       if (to != null) 'day <= ?',
     ];
-    return (
-      conditions.isEmpty ? null : conditions.join(' AND '),
-      [?from, ?to],
-    );
+    return (conditions.isEmpty ? null : conditions.join(' AND '), [?from, ?to]);
   }
 
   static TimeOfDay _time(int minutes) =>
@@ -769,7 +928,10 @@ Future<Uint8List> _pack(_PackJob job) async {
     );
   for (final image in job.images.entries) {
     archive.addFile(
-      ArchiveFile.bytes('images/${image.key}', await File(image.value).readAsBytes()),
+      ArchiveFile.bytes(
+        'images/${image.key}',
+        await File(image.value).readAsBytes(),
+      ),
     );
   }
   final zip = Uint8List.fromList(ZipEncoder().encode(archive));
@@ -790,7 +952,9 @@ Future<Uint8List> _pack(_PackJob job) async {
 }
 
 Future<_Unpacked> _unpack(List<int> bytes, String passphrase) async {
-  const notBackup = _Unpacked.fail('That file is not a Personal Training Tracker backup.');
+  const notBackup = _Unpacked.fail(
+    'That file is not a Personal Training Tracker backup.',
+  );
   List<int> content = bytes;
 
   final head = bytes.length < _magicLength

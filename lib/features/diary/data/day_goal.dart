@@ -58,21 +58,28 @@ class DayGoal {
     required this.protein,
     required this.mode,
     required this.tolerance,
+    this.custom = false,
   });
 
+  final bool custom;
   final int calories;
   final int protein;
   final GoalMode mode;
   final int tolerance;
 }
 
-GoalResult evaluateGoal(DayGoal goal, double calories, double protein) {
+(double, double) goalRange(DayGoal goal) {
   final band = goal.calories * goal.tolerance / 100;
-  final (low, high) = switch (goal.mode) {
+  return switch (goal.mode) {
     GoalMode.cut => (goal.calories * cutFloor, goal.calories + band),
     GoalMode.maintain => (goal.calories - band, goal.calories + band),
     GoalMode.bulk => (goal.calories - band, goal.calories * bulkCeiling),
   };
+}
+
+GoalResult evaluateGoal(DayGoal goal, double calories, double protein) {
+  final band = goal.calories * goal.tolerance / 100;
+  final (low, high) = goalRange(goal);
   final outside = math.max(0.0, math.max(low - calories, calories - high));
   final proteinMet = goal.protein <= 0 || protein >= goal.protein;
   if (outside == 0 && proteinMet) return GoalResult.hit;

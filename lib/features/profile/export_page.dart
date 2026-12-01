@@ -206,10 +206,10 @@ class _ExportPageState extends State<ExportPage> {
   }
 
   static String _hint(BackupSection section) => switch (section) {
-    BackupSection.foods => 'All saved foods',
+    BackupSection.foods => 'All saved foods and presets',
     BackupSection.diary =>
       'Entries and daily goals, with the foods they use',
-    BackupSection.images => 'Photos of the included foods',
+    BackupSection.images => 'Photos of the included foods and presets',
     BackupSection.weights => 'Weigh-ins',
     BackupSection.measurements => 'Body measurements',
     BackupSection.training => 'Program, days, exercises and logged sets',

@@ -9,18 +9,11 @@ class FoodSearchRepository {
   final AppDatabase _source;
 
   Future<List<Food>> searchLocal(String terms) async {
-    final db = await _source.database;
     final needle = nameKey(terms);
     if (needle.isEmpty) return const [];
-
-    final rows = await db.query('foods', orderBy: 'source DESC, name ASC');
-    return rows
-        .map(Food.fromMap)
-        .where(
-          (food) =>
-              nameKey(food.name).contains(needle) ||
-              nameKey(food.brand ?? '').contains(needle),
-        )
+    final foods = await rootFoods();
+    return foods
+        .where((food) => nameKey(food.name).contains(needle))
         .toList();
   }
 
@@ -37,7 +30,24 @@ class FoodSearchRepository {
     ''',
       [limit],
     );
-    return rows.map(Food.fromMap).toList();
+    final seen = <int>{};
+    final roots = <Food>[];
+    for (final food in rows.map(Food.fromMap)) {
+      final root = food.parentId == null ? food : await byId(food.parentId!);
+      if (root != null && seen.add(root.id!)) roots.add(root);
+    }
+    return roots;
+  }
+
+  Future<Food?> byId(int id) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'foods',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : Food.fromMap(rows.first);
   }
 
   Future<Food> cache(Food food) async {
@@ -63,7 +73,28 @@ class FoodSearchRepository {
 
   Future<List<Food>> allFoods() async {
     final db = await _source.database;
-    final rows = await db.query('foods', orderBy: 'source DESC, name ASC');
+    final rows = await db.query('foods', orderBy: 'name ASC, variant ASC');
+    return rows.map(Food.fromMap).toList();
+  }
+
+  Future<List<Food>> rootFoods() async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'foods',
+      where: 'parent_id IS NULL',
+      orderBy: 'name COLLATE NOCASE ASC',
+    );
+    return rows.map(Food.fromMap).toList();
+  }
+
+  Future<List<Food>> variantsOf(int foodId) async {
+    final db = await _source.database;
+    final rows = await db.query(
+      'foods',
+      where: 'parent_id = ?',
+      whereArgs: [foodId],
+      orderBy: 'id ASC',
+    );
     return rows.map(Food.fromMap).toList();
   }
 
@@ -74,6 +105,28 @@ class FoodSearchRepository {
       [foodId],
     );
     return (rows.first['n'] as int?) ?? 0;
+  }
+
+  Future<int> timesEaten(int foodId) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT COUNT(*) AS n FROM entries
+      WHERE food_id = ? OR food_id IN (SELECT id FROM foods WHERE parent_id = ?)
+    ''',
+      [foodId, foodId],
+    );
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
+  Future<Map<int, int>> timesEatenAll() async {
+    final db = await _source.database;
+    final rows = await db.rawQuery('''
+      SELECT COALESCE(f.parent_id, f.id) AS root, COUNT(e.id) AS n
+      FROM entries e JOIN foods f ON f.id = e.food_id
+      GROUP BY root
+    ''');
+    return {for (final row in rows) row['root'] as int: row['n'] as int};
   }
 
   Future<void> deleteFood(int foodId) async {
@@ -94,11 +147,61 @@ class FoodSearchRepository {
     final db = await _source.database;
     final map = food.toMap()..remove('id');
     if (food.id != null) {
-      await db.update('foods', map, where: 'id = ?', whereArgs: [food.id]);
+      await db.transaction((txn) async {
+        await txn.update('foods', map, where: 'id = ?', whereArgs: [food.id]);
+        if (food.parentId == null) {
+          await txn.update(
+            'foods',
+            {'name': food.name, 'basis': food.basis.wire},
+            where: 'parent_id = ?',
+            whereArgs: [food.id],
+          );
+        }
+      });
       return food;
     }
     final id = await db.insert('foods', map);
     return food.copyWith(id: id);
+  }
+
+  Future<void> saveVariants(
+    Food parent,
+    List<Food> variants, {
+    List<int> removed = const [],
+  }) async {
+    final db = await _source.database;
+    await db.transaction((txn) async {
+      for (final id in removed) {
+        await txn.delete('foods', where: 'id = ?', whereArgs: [id]);
+      }
+      for (final variant in variants) {
+        final map = Food(
+          id: variant.id,
+          name: parent.name,
+          caloriesPer100g: variant.caloriesPer100g,
+          proteinPer100g: variant.proteinPer100g,
+          carbsPer100g: variant.carbsPer100g,
+          fatPer100g: variant.fatPer100g,
+          source: FoodSource.user,
+          basis: parent.basis,
+          pieceSize: variant.pieceSize,
+          cupGrams: variant.cupGrams,
+          micros: variant.micros,
+          parentId: parent.id,
+          variant: variant.variant,
+        ).toMap()..remove('id');
+        if (variant.id == null) {
+          await txn.insert('foods', map);
+        } else {
+          await txn.update(
+            'foods',
+            map,
+            where: 'id = ?',
+            whereArgs: [variant.id],
+          );
+        }
+      }
+    });
   }
 
   Future<void> setPieceSize(int foodId, double size) async {
@@ -116,12 +219,12 @@ class FoodSearchRepository {
     await db.update(
       'entries',
       {
-        'name': food.name,
-        'brand': food.brand,
+        'name': food.displayName,
         'calories_per_100g': food.caloriesPer100g,
         'protein_per_100g': food.proteinPer100g,
         'carbs_per_100g': food.carbsPer100g,
         'fat_per_100g': food.fatPer100g,
+        'micros': encodeMicros(food.micros),
       },
       where: 'food_id = ?',
       whereArgs: [food.id],
@@ -138,4 +241,5 @@ class FoodSearchRepository {
     );
     return rows.isEmpty ? null : Food.fromMap(rows.first);
   }
+
 }

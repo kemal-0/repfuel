@@ -1,11 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
-import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
+import 'package:custom_tracker/shared/food_category.dart';
 import 'package:custom_tracker/shared/meal_name.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
@@ -22,7 +20,6 @@ class DiaryItem {
     required this.entryId,
     required this.foodId,
     required this.name,
-    required this.brand,
     required this.meal,
     required this.grams,
     required this.calories,
@@ -36,12 +33,15 @@ class DiaryItem {
     this.enteredUnit,
     this.imagePath,
     this.imageUrl,
+    this.inFoods = false,
+    this.category,
+    this.origin,
+    this.originLabel,
   });
 
   final int entryId;
   final int? foodId;
   final String name;
-  final String? brand;
   final String? meal;
   final double grams;
   final double calories;
@@ -55,6 +55,22 @@ class DiaryItem {
   final AmountUnit? enteredUnit;
   final String? imagePath;
   final String? imageUrl;
+  final bool inFoods;
+  final FoodCategory? category;
+  final EntryOrigin? origin;
+  final String? originLabel;
+
+  String get timeLabel =>
+      '${loggedAt.hour.toString().padLeft(2, '0')}:'
+      '${loggedAt.minute.toString().padLeft(2, '0')}';
+
+  List<String> get tags => [
+    if (inFoods) 'My food',
+    if (origin == EntryOrigin.preset)
+      originLabel == null ? 'Preset' : 'From ${originLabel!}'
+    else if (origin != null)
+      origin!.label,
+  ];
 
   String get amountLabel {
     final base = '${grams.round()} ${basis.label}';
@@ -67,9 +83,8 @@ class DiaryItem {
     return '${_trimAmount(enteredAmount!)} ${enteredUnit!.label} · $base';
   }
 
-  String get detail => isText
-      ? 'Quick entry'
-      : [amountLabel, if (isCustom) 'My food' else ?brand].join(' · ');
+  String get detail =>
+      [isText ? 'Quick entry' : amountLabel, timeLabel].join(' · ');
 
   FoodEntry toEntry({DateTime? at, String? inMeal}) => FoodEntry(
     foodId: foodId,
@@ -77,7 +92,6 @@ class DiaryItem {
     grams: grams,
     loggedAt: at ?? loggedAt,
     name: name,
-    brand: brand,
     isCustom: isCustom,
     isText: isText,
     basis: basis,
@@ -88,14 +102,9 @@ class DiaryItem {
     micros: micros,
     enteredAmount: enteredAmount,
     enteredUnit: enteredUnit,
+    origin: origin,
+    originLabel: originLabel,
   );
-}
-
-class MealPhoto {
-  const MealPhoto({required this.id, required this.imagePath});
-
-  final int id;
-  final String imagePath;
 }
 
 class MealGroup {
@@ -140,14 +149,14 @@ class DiaryRepository {
 
   Future<int> add(FoodEntry entry) async {
     final db = await _source.database;
-    await _stampGoal(db, entry.loggedAt);
+    await stampGoal(db, entry.loggedAt);
     return db.insert('entries', entry.toMap());
   }
 
   Future<void> addAll(List<FoodEntry> entries) async {
     if (entries.isEmpty) return;
     final db = await _source.database;
-    await _stampGoal(db, entries.first.loggedAt);
+    await stampGoal(db, entries.first.loggedAt);
     await db.transaction((txn) async {
       for (final entry in entries) {
         await txn.insert('entries', entry.toMap());
@@ -155,27 +164,105 @@ class DiaryRepository {
     });
   }
 
-  Future<void> refreshGoal(DateTime day) async {
-    final db = await _source.database;
+  static Future<bool> isRestDay(DatabaseExecutor db, DateTime day) async {
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM exercises e '
+      'JOIN program_days d ON d.id = e.day_id WHERE d.weekday = ?',
+      [day.weekday],
+    );
+    return ((rows.first['n'] as int?) ?? 0) == 0;
+  }
+
+  static Future<Map<String, Object?>> goalRow(
+    DatabaseExecutor db,
+    DateTime day,
+  ) async {
     final settings = SettingsStore.instance;
-    await db.insert('day_goals', {
+    final rest = await settings.restDayCalories();
+    final calories = rest != null && await isRestDay(db, day)
+        ? rest
+        : await settings.calorieTarget();
+    return {
       'day': dayKey(day),
-      'calorie_target': await settings.calorieTarget(),
+      'calorie_target': calories,
       'protein_target': await settings.proteinTarget(),
       'mode': (await settings.goalMode()).name,
       'tolerance': await settings.goalTolerance(),
+      'custom': 0,
+    };
+  }
+
+  static Future<void> stampGoal(DatabaseExecutor db, DateTime day) async {
+    await db.insert(
+      'day_goals',
+      await goalRow(db, day),
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<void> refreshGoal(DateTime day) async {
+    final db = await _source.database;
+    final row = await goalRow(db, day);
+    final updated = await db.update(
+      'day_goals',
+      row,
+      where: 'day = ? AND custom = 0',
+      whereArgs: [dayKey(day)],
+    );
+    if (updated == 0) {
+      await db.insert(
+        'day_goals',
+        row,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+  }
+
+  Future<void> setDayGoal(
+    DateTime day, {
+    required int calories,
+    required int protein,
+  }) async {
+    final db = await _source.database;
+    final row = await goalRow(db, day);
+    await db.insert('day_goals', {
+      ...row,
+      'calorie_target': calories,
+      'protein_target': protein,
+      'custom': 1,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<void> _stampGoal(Database db, DateTime day) async {
-    final settings = SettingsStore.instance;
-    await db.insert('day_goals', {
-      'day': dayKey(day),
-      'calorie_target': await settings.calorieTarget(),
-      'protein_target': await settings.proteinTarget(),
-      'mode': (await settings.goalMode()).name,
-      'tolerance': await settings.goalTolerance(),
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  Future<void> clearDayGoal(DateTime day) async {
+    final db = await _source.database;
+    await db.insert(
+      'day_goals',
+      await goalRow(db, day),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<DayGoal> goalFor(DateTime day) async {
+    final stamped = (await goalsBetween(day, day))[dayKey(day)];
+    if (stamped != null) return stamped;
+    final db = await _source.database;
+    final row = await goalRow(db, day);
+    return DayGoal(
+      calories: row['calorie_target'] as int,
+      protein: row['protein_target'] as int,
+      mode: GoalMode.parse(row['mode']),
+      tolerance: row['tolerance'] as int,
+    );
+  }
+
+  Future<void> updateTime(int entryId, DateTime at) async {
+    final db = await _source.database;
+    await db.update(
+      'entries',
+      {'logged_at': at.millisecondsSinceEpoch, 'day': dayKey(at)},
+      where: 'id = ?',
+      whereArgs: [entryId],
+    );
   }
 
   Future<int> updateAmount(
@@ -225,9 +312,13 @@ class DiaryRepository {
     final rows = await db.rawQuery(
       '''
       SELECT e.*, e.grams * e.calories_per_100g / 100.0 AS calories,
-             f.image_path AS food_image_path, f.image_url AS food_image_url
+             COALESCE(f.image_path, p.image_path) AS food_image_path,
+             f.image_url AS food_image_url,
+             f.id AS food_exists,
+             COALESCE(f.category, p.category) AS food_category
       FROM entries e
       LEFT JOIN foods f ON f.id = e.food_id
+      LEFT JOIN foods p ON p.id = f.parent_id
       WHERE e.day = ?
       ORDER BY e.logged_at ASC, e.id ASC
     ''',
@@ -239,7 +330,6 @@ class DiaryRepository {
             entryId: row['id'] as int,
             foodId: row['food_id'] as int?,
             name: row['name'] as String,
-            brand: row['brand'] as String?,
             meal: row['meal'] as String?,
             grams: (row['grams'] as num).toDouble(),
             calories: (row['calories'] as num?)?.toDouble() ?? 0,
@@ -260,6 +350,10 @@ class DiaryRepository {
             enteredUnit: AmountUnit.parse(row['entered_unit']),
             imagePath: row['food_image_path'] as String?,
             imageUrl: row['food_image_url'] as String?,
+            inFoods: row['food_exists'] != null,
+            category: FoodCategory.parse(row['food_category']),
+            origin: EntryOrigin.parse(row['origin']),
+            originLabel: row['origin_label'] as String?,
           ),
         )
         .toList();
@@ -323,20 +417,6 @@ class DiaryRepository {
     return uniqueMealNames(rows.map((row) => (row['meal'] as String).trim()));
   }
 
-  Future<List<String>> recentMealNames({int limit = 8}) async {
-    final db = await _source.database;
-    final rows = await db.rawQuery('''
-      SELECT meal, MAX(logged_at) AS last_at
-      FROM entries
-      WHERE meal IS NOT NULL AND TRIM(meal) <> ''
-      GROUP BY meal
-      ORDER BY last_at DESC
-    ''');
-    return uniqueMealNames(rows.map((row) => (row['meal'] as String).trim()))
-        .take(limit)
-        .toList();
-  }
-
   Future<DayTotals> totalsForDay(DateTime day) => totalsBetween(day, day);
 
   Future<Map<String, double>> caloriesByDay(DateTime from, DateTime to) async {
@@ -392,6 +472,7 @@ class DiaryRepository {
           protein: row['protein_target'] as int,
           mode: GoalMode.parse(row['mode']),
           tolerance: row['tolerance'] as int,
+          custom: row['custom'] == 1,
         ),
     };
   }
@@ -405,40 +486,6 @@ class DiaryRepository {
     return (rows.first['n'] as int?) ?? 0;
   }
 
-  Future<Map<String, List<MealPhoto>>> photosForDay(DateTime day) async {
-    final db = await _source.database;
-    final rows = await db.query(
-      'meal_photos',
-      where: 'day = ?',
-      whereArgs: [dayKey(day)],
-      orderBy: 'taken_at ASC, id ASC',
-    );
-    final photos = <String, List<MealPhoto>>{};
-    for (final row in rows) {
-      (photos[row['meal'] as String] ??= []).add(
-        MealPhoto(id: row['id'] as int, imagePath: row['image_path'] as String),
-      );
-    }
-    return photos;
-  }
-
-  Future<void> addMealPhoto(DateTime day, String meal, Uint8List bytes) async {
-    final name = await FoodImages.save(bytes);
-    final db = await _source.database;
-    await db.insert('meal_photos', {
-      'day': dayKey(day),
-      'meal': mealKey(meal),
-      'image_path': name,
-      'taken_at': DateTime.now().millisecondsSinceEpoch,
-    });
-  }
-
-  Future<void> removeMealPhoto(MealPhoto photo) async {
-    final db = await _source.database;
-    await db.delete('meal_photos', where: 'id = ?', whereArgs: [photo.id]);
-    await FoodImages.delete(photo.imagePath);
-  }
-
   Future<int> remove(int id) async {
     final db = await _source.database;
     return db.delete('entries', where: 'id = ?', whereArgs: [id]);
@@ -447,7 +494,7 @@ class DiaryRepository {
   Future<List<int>> copyItems(List<DiaryItem> items, DateTime to) async {
     if (items.isEmpty) return const [];
     final db = await _source.database;
-    await _stampGoal(db, to);
+    await stampGoal(db, to);
     final ids = <int>[];
     await db.transaction((txn) async {
       for (final item in items) {

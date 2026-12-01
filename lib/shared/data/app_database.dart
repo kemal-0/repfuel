@@ -1,3 +1,4 @@
+import 'package:custom_tracker/shared/data/food_images.dart';
 import 'package:custom_tracker/shared/data/legacy_training.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8,7 +9,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _fileName = 'calory_tracker.db';
-  static const _version = 8;
+  static const _version = 9;
 
   Future<Database>? _opening;
 
@@ -45,13 +46,19 @@ class AppDatabase {
         basis TEXT NOT NULL DEFAULT 'g',
         piece_grams REAL,
         image_path TEXT,
-        micros TEXT
+        micros TEXT,
+        category TEXT,
+        cup_grams REAL,
+        parent_id INTEGER REFERENCES foods(id) ON DELETE CASCADE,
+        variant TEXT
       )
     ''');
 
     await _createEntries(db);
     await db.execute(_goalsSchema);
-    await db.execute(_mealPhotosSchema);
+    for (final statement in _presetSchema) {
+      await db.execute(statement);
+    }
 
     await db.execute('''
       CREATE TABLE weights (
@@ -68,15 +75,27 @@ class AppDatabase {
   }
 
 
-  static const _mealPhotosSchema = '''
-    CREATE TABLE meal_photos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      day TEXT NOT NULL,
-      meal TEXT NOT NULL,
-      image_path TEXT NOT NULL,
-      taken_at INTEGER NOT NULL
-    )
-  ''';
+  static const _presetSchema = [
+    '''
+      CREATE TABLE presets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        image_path TEXT,
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''',
+    '''
+      CREATE TABLE preset_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        preset_id INTEGER NOT NULL REFERENCES presets(id) ON DELETE CASCADE,
+        food_id INTEGER NOT NULL REFERENCES foods(id) ON DELETE CASCADE,
+        grams REAL NOT NULL,
+        entered_amount REAL,
+        entered_unit TEXT,
+        position INTEGER NOT NULL DEFAULT 0
+      )
+    ''',
+  ];
 
   static const _goalsSchema = '''
     CREATE TABLE day_goals (
@@ -84,7 +103,8 @@ class AppDatabase {
       calorie_target INTEGER NOT NULL,
       protein_target INTEGER NOT NULL DEFAULT 0,
       mode TEXT NOT NULL DEFAULT 'maintain',
-      tolerance INTEGER NOT NULL DEFAULT 5
+      tolerance INTEGER NOT NULL DEFAULT 5,
+      custom INTEGER NOT NULL DEFAULT 0
     )
   ''';
 
@@ -108,13 +128,30 @@ class AppDatabase {
         fat_per_100g REAL NOT NULL DEFAULT 0,
         micros TEXT,
         entered_amount REAL,
-        entered_unit TEXT
+        entered_unit TEXT,
+        origin TEXT,
+        origin_label TEXT
       )
     ''');
     await db.execute('CREATE INDEX idx_entries_day ON entries(day)');
   }
 
+  static const _workoutsSchema = '''
+    CREATE TABLE workouts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      day TEXT NOT NULL,
+      weekday INTEGER NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      signature TEXT NOT NULL DEFAULT '',
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER,
+      rest_seconds INTEGER NOT NULL DEFAULT 0,
+      saved INTEGER NOT NULL DEFAULT 0
+    )
+  ''';
+
   static const _exerciseSchema = [
+    _workoutsSchema,
     '''
       CREATE TABLE exercise_defs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,7 +181,8 @@ class AppDatabase {
         set_index INTEGER NOT NULL DEFAULT 0,
         kg REAL,
         amount REAL,
-        logged_at INTEGER NOT NULL
+        logged_at INTEGER NOT NULL,
+        workout_id INTEGER REFERENCES workouts(id) ON DELETE CASCADE
       )
     ''',
     'CREATE INDEX idx_set_logs_def ON set_logs(def_id, day)',
@@ -273,10 +311,70 @@ class AppDatabase {
     } else if (oldVersion < 6) {
       await migrateExerciseCatalog(db);
     }
-    if (oldVersion < 8) await db.execute(_mealPhotosSchema);
     if (oldVersion < 7) {
       await migrateFoodSnapshots(db);
     }
+    if (oldVersion < 9) await migrateRound2(db);
+  }
+
+  static Future<void> _addColumn(
+    DatabaseExecutor db,
+    String table,
+    String definition,
+  ) async {
+    final name = definition.split(' ').first;
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((column) => column['name'] == name)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $definition');
+  }
+
+  static Future<bool> _hasTable(DatabaseExecutor db, String table) async =>
+      (await db.query(
+        'sqlite_master',
+        where: 'type = ? AND name = ?',
+        whereArgs: ['table', table],
+      )).isNotEmpty;
+
+  static Future<void> migrateRound2(DatabaseExecutor db) async {
+    for (final column in const [
+      'category TEXT',
+      'cup_grams REAL',
+      'parent_id INTEGER REFERENCES foods(id) ON DELETE CASCADE',
+      'variant TEXT',
+    ]) {
+      await _addColumn(db, 'foods', column);
+    }
+    await db.execute(
+      "UPDATE foods SET name = name || ' (' || TRIM(brand) || ')' "
+      "WHERE brand IS NOT NULL AND TRIM(brand) <> ''",
+    );
+    await db.execute('UPDATE foods SET brand = NULL');
+    await _addColumn(db, 'entries', 'origin TEXT');
+    await _addColumn(db, 'entries', 'origin_label TEXT');
+    await db.execute(
+      "UPDATE entries SET name = name || ' (' || TRIM(brand) || ')' "
+      "WHERE brand IS NOT NULL AND TRIM(brand) <> ''",
+    );
+    await db.execute('UPDATE entries SET brand = NULL');
+    await _addColumn(db, 'day_goals', 'custom INTEGER NOT NULL DEFAULT 0');
+    for (final statement in _presetSchema) {
+      await db.execute(statement);
+    }
+    if (!await _hasTable(db, 'workouts')) await db.execute(_workoutsSchema);
+    await _addColumn(
+      db,
+      'set_logs',
+      'workout_id INTEGER REFERENCES workouts(id) ON DELETE CASCADE',
+    );
+    if (!await _hasTable(db, 'meal_photos')) return;
+    final photos = await db.query('meal_photos', columns: ['image_path']);
+    await db.execute('DROP TABLE meal_photos');
+    try {
+      await FoodImages.directory();
+      for (final row in photos) {
+        await FoodImages.delete(row['image_path'] as String?);
+      }
+    } catch (_) {}
   }
 
   static Future<void> migrateFoodSnapshots(DatabaseExecutor db) async {

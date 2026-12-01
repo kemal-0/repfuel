@@ -161,35 +161,14 @@ class _FoodTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final label = food.source.label;
-
     return ListTile(
       leading: FoodThumb(food: food),
-      title: Row(
-        children: [
-          Flexible(child: Text(food.name, overflow: TextOverflow.ellipsis)),
-          if (label != null) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+      title: Text(food.name, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${food.brand ?? 'No brand'} · '
-        '${food.caloriesPer100g.round()} kcal / 100 ${food.basis.label}',
+        [
+          if (food.category != null) food.category!.label,
+          '${food.caloriesPer100g.round()} kcal / 100 ${food.basis.label}',
+        ].join(' · '),
       ),
       onTap: () => onTap(food),
     );
