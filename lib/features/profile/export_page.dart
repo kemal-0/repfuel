@@ -99,14 +99,17 @@ class _ExportPageState extends State<ExportPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], text: 'Personal Training Tracker backup'),
+        ShareParams(
+          files: [XFile(file.path)],
+          text: 'Personal Training Tracker backup',
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -114,7 +117,9 @@ class _ExportPageState extends State<ExportPage> {
     if (_sections.isEmpty) return 'Select at least one section';
     if (_sizeError != null) return _sizeError!;
     final size = _size;
-    return size == null ? 'Calculating size...' : 'About ${formatBackupSize(size)}';
+    return size == null
+        ? 'Calculating size...'
+        : 'About ${formatBackupSize(size)}';
   }
 
   @override
@@ -207,8 +212,7 @@ class _ExportPageState extends State<ExportPage> {
 
   static String _hint(BackupSection section) => switch (section) {
     BackupSection.foods => 'All saved foods and presets',
-    BackupSection.diary =>
-      'Entries and daily goals, with the foods they use',
+    BackupSection.diary => 'Entries and daily goals, with the foods they use',
     BackupSection.images => 'Photos of the included foods and presets',
     BackupSection.weights => 'Weigh-ins',
     BackupSection.measurements => 'Body measurements',

@@ -74,7 +74,6 @@ class AppDatabase {
     await _createTraining(db);
   }
 
-
   static const _presetSchema = [
     '''
       CREATE TABLE presets (
@@ -225,23 +224,23 @@ class AppDatabase {
     'CREATE INDEX idx_measurements_type ON measurements(type_id, day)',
   ];
 
-  static const _defaultDays = [
-    '', '', '', '', '', '', '',
-  ];
+  static const _defaultDays = ['', '', '', '', '', '', ''];
 
   static const _defaultMeasurements = [
-    'Waist', 'Chest', 'Shoulders', 'Upper arm', 'Thigh', 'Hips', 'Neck',
+    'Waist',
+    'Chest',
+    'Shoulders',
+    'Upper arm',
+    'Thigh',
+    'Hips',
+    'Neck',
   ];
 
   Future<void> _createTraining(DatabaseExecutor db) async {
     for (final statement in _trainingSchema) {
       await db.execute(statement);
     }
-    await db.insert('program', {
-      'id': 1,
-      'name': 'My split',
-      'end_date': null,
-    });
+    await db.insert('program', {'id': 1, 'name': 'My split', 'end_date': null});
     for (var weekday = 1; weekday <= 7; weekday++) {
       await db.insert('program_days', {
         'weekday': weekday,
@@ -378,7 +377,9 @@ class AppDatabase {
   }
 
   static Future<void> migrateFoodSnapshots(DatabaseExecutor db) async {
-    await db.execute("ALTER TABLE foods ADD COLUMN basis TEXT NOT NULL DEFAULT 'g'");
+    await db.execute(
+      "ALTER TABLE foods ADD COLUMN basis TEXT NOT NULL DEFAULT 'g'",
+    );
     await db.execute('ALTER TABLE foods ADD COLUMN piece_grams REAL');
     await db.execute('ALTER TABLE foods ADD COLUMN image_path TEXT');
     await db.execute('ALTER TABLE foods ADD COLUMN micros TEXT');

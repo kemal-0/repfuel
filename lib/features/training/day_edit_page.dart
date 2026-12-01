@@ -82,7 +82,8 @@ class _DayEditPageState extends State<DayEditPage> {
     );
     if (!mounted) return false;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Day saved')));
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(content: Text('Day saved')));
     await _load();
     if (mounted) setState(() => _saving = false);
     return true;
@@ -231,7 +232,8 @@ class _DayEditPageState extends State<DayEditPage> {
                       onChanged: (_) => setState(() => _nameError = null),
                       decoration: InputDecoration(
                         labelText: 'Day name',
-                        helperText: 'A day with no exercises is a rest day',
+                        helperText:
+                            'A day with no exercises is called Rest by default',
                         errorText: _nameError,
                         border: const OutlineInputBorder(),
                       ),

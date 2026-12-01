@@ -340,9 +340,10 @@ enum AppPalette {
         foregroundColor: tones.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: bold(base.titleLarge, FontWeight.w800)?.copyWith(
-          color: tones.onSurface,
-        ),
+        titleTextStyle: bold(
+          base.titleLarge,
+          FontWeight.w800,
+        )?.copyWith(color: tones.onSurface),
       ),
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
@@ -370,9 +371,7 @@ enum AppPalette {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: tones.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: tones.surface,
@@ -391,9 +390,7 @@ enum AppPalette {
         foregroundColor: tones.onPrimary,
         elevation: 3,
         highlightElevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

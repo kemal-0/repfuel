@@ -45,10 +45,7 @@ class ProgressChart extends StatelessWidget {
     final origin = series.first.day;
     final spots = [
       for (final point in series)
-        FlSpot(
-          point.day.difference(origin).inDays.toDouble(),
-          point.value,
-        ),
+        FlSpot(point.day.difference(origin).inDays.toDouble(), point.value),
     ];
     final singlePoint = spots.length == 1;
     final span = spots.last.x;
@@ -100,13 +97,12 @@ class ProgressChart extends StatelessWidget {
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: points.length <= _maxDots,
-              getDotPainter: (spot, percent, bar, index) =>
-                  FlDotCirclePainter(
-                    radius: index < points.length ? 4 : 0,
-                    color: colors.primary,
-                    strokeWidth: index < points.length ? 2 : 0,
-                    strokeColor: colors.surface,
-                  ),
+              getDotPainter: (spot, percent, bar, index) => FlDotCirclePainter(
+                radius: index < points.length ? 4 : 0,
+                color: colors.primary,
+                strokeWidth: index < points.length ? 2 : 0,
+                strokeColor: colors.surface,
+              ),
             ),
           ),
         ],

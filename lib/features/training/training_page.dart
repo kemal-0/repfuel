@@ -170,7 +170,8 @@ class _TrainingPageState extends State<TrainingPage> {
 
     if (exercises == 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Nothing to clear')));
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('Nothing to clear')));
       return;
     }
 
@@ -202,7 +203,8 @@ class _TrainingPageState extends State<TrainingPage> {
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Split cleared')));
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(content: Text('Split cleared')));
   }
 
   Future<void> _importSplit() async {

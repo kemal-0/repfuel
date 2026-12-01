@@ -29,7 +29,8 @@ class WeightChart extends StatelessWidget {
         date.difference(origin).inMinutes / (60 * 24).toDouble();
 
     final rawSpots = [
-      for (final entry in entries) FlSpot(xOf(entry.loggedAt), Units.fromKg(entry.kg)),
+      for (final entry in entries)
+        FlSpot(xOf(entry.loggedAt), Units.fromKg(entry.kg)),
     ];
     final trendSpots = [
       for (var i = 0; i < trend.length; i++)

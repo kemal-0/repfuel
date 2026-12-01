@@ -154,13 +154,7 @@ class _RingPainter extends CustomPainter {
     canvas.drawArc(arc, 0, math.pi * 2, false, base);
     final sweep = value.clamp(0.0, 1.0) * math.pi * 2;
     if (sweep <= 0) return;
-    canvas.drawArc(
-      arc,
-      -math.pi / 2,
-      sweep,
-      false,
-      base..color = color,
-    );
+    canvas.drawArc(arc, -math.pi / 2, sweep, false, base..color = color);
     if (value > 1) {
       final over = (value - 1).clamp(0.0, 1.0) * math.pi * 2;
       canvas.drawArc(
@@ -346,11 +340,7 @@ void showCelebration(BuildContext context, {String? message}) {
 }
 
 class _Confetti extends StatefulWidget {
-  const _Confetti({
-    required this.colors,
-    required this.onDone,
-    this.message,
-  });
+  const _Confetti({required this.colors, required this.onDone, this.message});
 
   final List<Color> colors;
   final VoidCallback onDone;
@@ -395,24 +385,26 @@ class _ConfettiState extends State<_Confetti>
           return Stack(
             children: [
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _ConfettiPainter(_pieces, t),
-                ),
+                child: CustomPaint(painter: _ConfettiPainter(_pieces, t)),
               ),
               if (widget.message != null)
                 Align(
                   alignment: const Alignment(0, -0.2),
                   child: Opacity(
-                    opacity: (t < 0.15
-                            ? t / 0.15
-                            : t > 0.8
-                            ? (1 - t) / 0.2
-                            : 1.0)
-                        .clamp(0.0, 1.0),
+                    opacity:
+                        (t < 0.15
+                                ? t / 0.15
+                                : t > 0.8
+                                ? (1 - t) / 0.2
+                                : 1.0)
+                            .clamp(0.0, 1.0),
                     child: Transform.scale(
-                      scale: 0.8 + 0.2 * Curves.elasticOut.transform(
-                        (t * 3).clamp(0.0, 1.0),
-                      ),
+                      scale:
+                          0.8 +
+                          0.2 *
+                              Curves.elasticOut.transform(
+                                (t * 3).clamp(0.0, 1.0),
+                              ),
                       child: Material(
                         color: theme.colorScheme.surface,
                         elevation: 8,

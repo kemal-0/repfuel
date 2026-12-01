@@ -16,7 +16,10 @@ void main() {
   });
 
   test('stores lowercase with single spaces', () {
-    expect(normalizeMealName('  Post   WORKOUT ', turkish: false), 'post workout');
+    expect(
+      normalizeMealName('  Post   WORKOUT ', turkish: false),
+      'post workout',
+    );
   });
 
   test('capitalizes each word', () {

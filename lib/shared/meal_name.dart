@@ -2,7 +2,8 @@ import 'dart:ui';
 
 import 'package:custom_tracker/shared/name_key.dart';
 
-bool get _deviceTurkish => PlatformDispatcher.instance.locale.languageCode == 'tr';
+bool get _deviceTurkish =>
+    PlatformDispatcher.instance.locale.languageCode == 'tr';
 
 String mealKey(String name) => nameKey(name);
 

@@ -120,9 +120,11 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     if (renamed) {
       setState(() => _name = name);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('An exercise with that name exists')),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('An exercise with that name exists')),
+        );
     }
   }
 

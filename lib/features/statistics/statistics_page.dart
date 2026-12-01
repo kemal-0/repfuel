@@ -112,17 +112,17 @@ class _StatisticsPageState extends State<StatisticsPage> {
     final from = _from;
     final to = DateTime.now();
     final entries = await _weights.since(from);
-    final totals = await _diary.totalsBetween(
-      from ?? DateTime(2020),
-      to,
-    );
+    final totals = await _diary.totalsBetween(from ?? DateTime(2020), to);
     final daysLogged = await _diary.daysLoggedBetween(
       from ?? DateTime(2020),
       to,
     );
     final goal = await _settings.goalWeight();
     final results = await _diary.goalResults(DateTime(2020), to);
-    final loggedDays = (await _diary.totalsByDay(DateTime(2020), to)).keys.toSet();
+    final loggedDays = (await _diary.totalsByDay(
+      DateTime(2020),
+      to,
+    )).keys.toSet();
     final hitDays = {
       for (final entry in results.entries)
         if (entry.value == GoalResult.hit) entry.key,
@@ -263,9 +263,9 @@ class _StatisticsPageState extends State<StatisticsPage> {
   }
 
   Future<void> _openWeightHistory() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const WeightHistoryPage()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const WeightHistoryPage()));
     await _load();
   }
 
@@ -458,10 +458,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 const SizedBox(height: 24),
                 Row(
                   children: [
-                    Text(
-                      'Measurements',
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    Text('Measurements', style: theme.textTheme.titleMedium),
                     const Spacer(),
                     if (_types.isNotEmpty)
                       DropdownButton<int>(
@@ -517,7 +514,8 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   height: 180,
                   child: ProgressChart(
                     points: _liftSeries,
-                    unit: _selectedExercise?.kind.chartUnit ?? Units.weight.label,
+                    unit:
+                        _selectedExercise?.kind.chartUnit ?? Units.weight.label,
                     stepped: _selectedExercise?.kind.usesWeight ?? true,
                     extendToToday: _selectedExercise?.kind.usesWeight ?? true,
                     emptyLabel: _exercises.isEmpty
@@ -549,8 +547,7 @@ class _Tile extends StatelessWidget {
           child: Column(
             children: [
               Text(value, style: theme.textTheme.titleLarge),
-              if (unit.isNotEmpty)
-                Text(unit, style: theme.textTheme.bodySmall),
+              if (unit.isNotEmpty) Text(unit, style: theme.textTheme.bodySmall),
               const SizedBox(height: 4),
               Text(
                 label,

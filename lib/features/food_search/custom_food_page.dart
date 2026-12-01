@@ -26,7 +26,12 @@ class CustomFoodPage extends StatefulWidget {
 }
 
 class _VariantDraft {
-  _VariantDraft({this.id, required this.label, required this.per100, this.micros});
+  _VariantDraft({
+    this.id,
+    required this.label,
+    required this.per100,
+    this.micros,
+  });
 
   final int? id;
   String label;
@@ -169,9 +174,9 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     final value = _parse(_caloriesController);
     if (value <= 0) return;
     setState(() {
-      _caloriesController.text = kilojoulesToKilocalories(
-        value,
-      ).round().toString();
+      _caloriesController.text = kilojoulesToKilocalories(value)
+          .round()
+          .toString();
     });
     _formKey.currentState?.validate();
   }
@@ -252,14 +257,15 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     }
   }
 
-  void _toast(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message) => ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(message)));
 
   Map<String, double>? get _microValues {
     final values = {
       for (final entry in _micros.entries)
-        if (_parse(entry.value) > 0) entry.key: per100From(_parse(entry.value), _reference),
+        if (_parse(entry.value) > 0)
+          entry.key: per100From(_parse(entry.value), _reference),
     };
     return values.isEmpty ? null : values;
   }
@@ -323,23 +329,19 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     );
     final saved = await _repository.saveCustom(food);
     if (_variants.isNotEmpty || _removedVariants.isNotEmpty) {
-      await _repository.saveVariants(
-        saved,
-        [
-          for (final draft in _variants)
-            Food(
-              id: draft.id,
-              name: saved.name,
-              caloriesPer100g: draft.per100.calories,
-              proteinPer100g: draft.per100.protein,
-              carbsPer100g: draft.per100.carbs,
-              fatPer100g: draft.per100.fat,
-              micros: draft.micros,
-              variant: draft.label,
-            ),
-        ],
-        removed: _removedVariants,
-      );
+      await _repository.saveVariants(saved, [
+        for (final draft in _variants)
+          Food(
+            id: draft.id,
+            name: saved.name,
+            caloriesPer100g: draft.per100.calories,
+            proteinPer100g: draft.per100.protein,
+            carbsPer100g: draft.per100.carbs,
+            fatPer100g: draft.per100.fat,
+            micros: draft.micros,
+            variant: draft.label,
+          ),
+      ], removed: _removedVariants);
     }
     if (existing != null && _macrosChanged(existing, food)) {
       await _offerCorrection(food);
@@ -481,7 +483,9 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
                           TextButton.icon(
                             onPressed: _pickImage,
                             icon: const Icon(Icons.image_outlined, size: 18),
-                            label: Text(_imagePath == null ? 'Photo' : 'Change'),
+                            label: Text(
+                              _imagePath == null ? 'Photo' : 'Change',
+                            ),
                           ),
                           TextButton(
                             onPressed: _pickCategory,
@@ -813,9 +817,9 @@ class _VariantSheetState extends State<_VariantSheet> {
     } on AiException catch (e) {
       if (!mounted) return;
       setState(() => _filling = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 

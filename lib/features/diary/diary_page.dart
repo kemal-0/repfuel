@@ -370,18 +370,20 @@ class _DiaryPageState extends State<DiaryPage> {
     final ids = await _repository.copyItems(items, target);
     await _load();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Copied to ${formatDay(target)}'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await _repository.removeAll(ids);
-            await _load();
-          },
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Copied to ${formatDay(target)}'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await _repository.removeAll(ids);
+              await _load();
+            },
+          ),
         ),
-      ),
-    );
+      );
   }
 
   void _showMicros() {
@@ -392,10 +394,7 @@ class _DiaryPageState extends State<DiaryPage> {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [
-          Text(
-            'Micronutrients',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Micronutrients', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
             'Stored on each food in your database (filled by AI, editable on '
@@ -419,9 +418,9 @@ class _DiaryPageState extends State<DiaryPage> {
     );
   }
 
-  void _toast(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message) => ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -475,7 +474,10 @@ class _DiaryPageState extends State<DiaryPage> {
             },
             itemBuilder: (_) => [
               if (_isEditable)
-                const PopupMenuItem(value: 'goal', child: Text('Adjust target')),
+                const PopupMenuItem(
+                  value: 'goal',
+                  child: Text('Adjust target'),
+                ),
               PopupMenuItem(
                 value: 'copy',
                 enabled: _meals.isNotEmpty,

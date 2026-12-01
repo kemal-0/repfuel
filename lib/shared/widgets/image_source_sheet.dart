@@ -10,7 +10,8 @@ import 'package:image_picker/image_picker.dart';
 enum _Source { camera, gallery, unsplash }
 
 Future<String?> pickFoodImage(BuildContext context, {String query = ''}) async {
-  final hasKey = (await SettingsStore.instance.unsplashKey())?.isNotEmpty == true;
+  final hasKey =
+      (await SettingsStore.instance.unsplashKey())?.isNotEmpty == true;
   if (!context.mounted) return null;
   final source = await showModalBottomSheet<_Source>(
     context: context,
@@ -49,7 +50,9 @@ Future<String?> pickFoodImage(BuildContext context, {String query = ''}) async {
   }
   try {
     final picked = await ImagePicker().pickImage(
-      source: source == _Source.camera ? ImageSource.camera : ImageSource.gallery,
+      source: source == _Source.camera
+          ? ImageSource.camera
+          : ImageSource.gallery,
       maxWidth: 600,
       imageQuality: 80,
     );

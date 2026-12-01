@@ -12,9 +12,8 @@ class FoodImages {
     final existing = _directory;
     if (existing != null) return existing;
     final base = await getApplicationDocumentsDirectory();
-    final created = await Directory(
-      p.join(base.path, 'food_images'),
-    ).create(recursive: true);
+    final created = await Directory(p.join(base.path, 'food_images'))
+        .create(recursive: true);
     return _directory = created;
   }
 

@@ -12,9 +12,7 @@ class FoodSearchRepository {
     final needle = nameKey(terms);
     if (needle.isEmpty) return const [];
     final foods = await rootFoods();
-    return foods
-        .where((food) => nameKey(food.name).contains(needle))
-        .toList();
+    return foods.where((food) => nameKey(food.name).contains(needle)).toList();
   }
 
   Future<List<Food>> recent({int limit = 30}) async {
@@ -241,5 +239,4 @@ class FoodSearchRepository {
     );
     return rows.isEmpty ? null : Food.fromMap(rows.first);
   }
-
 }

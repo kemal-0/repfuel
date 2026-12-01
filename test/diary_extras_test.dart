@@ -34,12 +34,7 @@ void main() {
 
     test('best finds the longest run', () {
       expect(
-        bestStreak({
-          '2026-01-01',
-          '2026-01-02',
-          '2026-01-03',
-          '2026-02-10',
-        }),
+        bestStreak({'2026-01-01', '2026-01-02', '2026-01-03', '2026-02-10'}),
         3,
       );
       expect(bestStreak({}), 0);

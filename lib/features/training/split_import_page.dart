@@ -425,7 +425,8 @@ class _SplitImportPageState extends State<SplitImportPage> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Split imported')));
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('Split imported')));
       Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {

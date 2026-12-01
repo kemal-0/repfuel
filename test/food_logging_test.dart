@@ -140,12 +140,8 @@ void main() {
   });
 
   group('goals', () {
-    DayGoal goal(GoalMode mode) => DayGoal(
-      calories: 2000,
-      protein: 150,
-      mode: mode,
-      tolerance: 5,
-    );
+    DayGoal goal(GoalMode mode) =>
+        DayGoal(calories: 2000, protein: 150, mode: mode, tolerance: 5);
 
     test('cut allows being under', () {
       expect(evaluateGoal(goal(GoalMode.cut), 1500, 160), GoalResult.hit);

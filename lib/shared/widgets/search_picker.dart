@@ -68,8 +68,7 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
     final canCreate = widget.allowCreate && typed.isNotEmpty && !exact;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final theme = Theme.of(context);
-    void create() =>
-        Navigator.of(context).pop(SearchPick<T>.created(typed));
+    void create() => Navigator.of(context).pop(SearchPick<T>.created(typed));
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * (keyboardOpen ? 0.95 : 0.8),

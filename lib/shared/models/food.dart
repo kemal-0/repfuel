@@ -11,7 +11,6 @@ enum FoodSource {
       value == 'user' ? FoodSource.user : FoodSource.off;
 
   String get wire => name;
-
 }
 
 Map<String, double>? decodeMicros(Object? value) {

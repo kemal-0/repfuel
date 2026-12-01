@@ -40,12 +40,8 @@ class PresetItem {
 }
 
 class Preset {
-  Preset({
-    this.id,
-    required this.name,
-    this.imagePath,
-    List<PresetItem>? items,
-  }) : items = items ?? [];
+  Preset({this.id, required this.name, this.imagePath, List<PresetItem>? items})
+    : items = items ?? [];
 
   final int? id;
   String name;

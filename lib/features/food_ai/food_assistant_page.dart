@@ -64,11 +64,15 @@ class _FoodAssistantPageState extends State<FoodAssistantPage> {
     if (correctPast == null || !mounted) return;
     await _repository.applyChanges(changes, correctPast: correctPast);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Applied $selected ${selected == 1 ? 'change' : 'changes'}'),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Applied $selected ${selected == 1 ? 'change' : 'changes'}',
+          ),
+        ),
+      );
     Navigator.of(context).pop(true);
   }
 

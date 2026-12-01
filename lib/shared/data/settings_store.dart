@@ -178,7 +178,8 @@ class SettingsStore {
 
   Future<String> aiModel(AiProvider provider) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('ai_model_${provider.name}') ?? provider.defaultModel;
+    return prefs.getString('ai_model_${provider.name}') ??
+        provider.defaultModel;
   }
 
   Future<void> setAiModel(AiProvider provider, String model) async {

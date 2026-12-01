@@ -24,8 +24,9 @@ enum FoodCategory {
   final String label;
   final String emoji;
 
-  static FoodCategory? parse(Object? value) =>
-      FoodCategory.values.where((category) => category.name == value).firstOrNull;
+  static FoodCategory? parse(Object? value) => FoodCategory.values
+      .where((category) => category.name == value)
+      .firstOrNull;
 
   static List<String> get wireNames => [for (final c in values) c.name];
 }

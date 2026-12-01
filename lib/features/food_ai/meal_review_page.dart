@@ -164,7 +164,12 @@ class _ItemCard extends StatelessWidget {
   final VoidCallback onChanged;
   final VoidCallback onRemove;
 
-  void _setPer100({double? calories, double? protein, double? carbs, double? fat}) {
+  void _setPer100({
+    double? calories,
+    double? protein,
+    double? carbs,
+    double? fat,
+  }) {
     item.per100 = Per100(
       calories: calories ?? item.per100.calories,
       protein: protein ?? item.per100.protein,

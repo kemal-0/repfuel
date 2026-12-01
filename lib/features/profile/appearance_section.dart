@@ -33,8 +33,7 @@ class AppearanceSection extends StatelessWidget {
             ],
             selected: {_themes.mode},
             showSelectedIcon: false,
-            onSelectionChanged: (selection) =>
-                _themes.setMode(selection.first),
+            onSelectionChanged: (selection) => _themes.setMode(selection.first),
           ),
           if (_themes.mode == AppThemeMode.scheduled) ...[
             ListTile(

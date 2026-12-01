@@ -47,25 +47,24 @@ class _FoodsPageState extends State<FoodsPage> {
   }
 
   Future<void> _edit(Food food) async {
-    final updated = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => CustomFoodPage(food: food)),
-    );
+    final updated = await Navigator.of(
+      context,
+    ).push<Food>(MaterialPageRoute(builder: (_) => CustomFoodPage(food: food)));
     if (updated == null || !mounted) return;
     await _load();
   }
 
   Future<void> _add() async {
-    final created = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => const CustomFoodPage()),
-    );
+    final created = await Navigator.of(context)
+        .push<Food>(MaterialPageRoute(builder: (_) => const CustomFoodPage()));
     if (created == null || !mounted) return;
     await _load();
   }
 
   Future<void> _openAssistant() async {
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const FoodAssistantPage()),
-    );
+    final changed = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const FoodAssistantPage()));
     if (changed == true && mounted) await _load();
   }
 
