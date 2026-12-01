@@ -35,12 +35,14 @@ class ExerciseDef {
     required this.name,
     required this.kind,
     required this.logCount,
+    this.weightStep,
   });
 
   final int id;
   final String name;
   final ExerciseKind kind;
   final int logCount;
+  final double? weightStep;
 }
 
 class Exercise {
@@ -57,6 +59,7 @@ class Exercise {
     this.currentKg,
     this.currentAmount,
     this.lastChanged,
+    this.weightStep,
   });
 
   final int id;
@@ -71,6 +74,7 @@ class Exercise {
   final double? currentKg;
   final double? currentAmount;
   final DateTime? lastChanged;
+  final double? weightStep;
 
   String get scheme => '$sets x ${target.label}${kind.targetSuffix}';
 
@@ -239,7 +243,8 @@ class TrainingRepository {
     final dayRows = await db.query('program_days', orderBy: 'weekday ASC');
 
     final exerciseRows = await db.rawQuery('''
-      SELECT e.*, d.name AS name, d.kind AS kind, latest.day AS last_day,
+      SELECT e.*, d.name AS name, d.kind AS kind, d.weight_step AS weight_step,
+             latest.day AS last_day,
              (SELECT MAX(s.kg) FROM set_logs s
               WHERE s.def_id = e.def_id AND s.day = latest.day
                 AND ${_visible('s.')}) AS current_kg,
@@ -282,6 +287,7 @@ class TrainingRepository {
               currentKg: (row['current_kg'] as num?)?.toDouble(),
               currentAmount: (row['current_amount'] as num?)?.toDouble(),
               lastChanged: lastDay == null ? null : DateTime.tryParse(lastDay),
+              weightStep: (row['weight_step'] as num?)?.toDouble(),
             ),
           );
     }
@@ -301,7 +307,7 @@ class TrainingRepository {
   Future<List<ExerciseDef>> catalog() async {
     final db = await _source.database;
     final rows = await db.rawQuery('''
-      SELECT d.id, d.name, d.kind, COUNT(s.amount) AS log_count
+      SELECT d.id, d.name, d.kind, d.weight_step, COUNT(s.amount) AS log_count
       FROM exercise_defs d
       LEFT JOIN set_logs s ON s.def_id = d.id
       GROUP BY d.id
@@ -314,6 +320,7 @@ class TrainingRepository {
             name: row['name'] as String,
             kind: ExerciseKind.fromName(row['kind'] as String?),
             logCount: row['log_count'] as int,
+            weightStep: (row['weight_step'] as num?)?.toDouble(),
           ),
         )
         .toList();
@@ -447,6 +454,34 @@ class TrainingRepository {
       whereArgs: [defId],
     );
     return true;
+  }
+
+  Future<void> setWeightStep(int defId, double? kg) async {
+    final db = await _source.database;
+    await db.update(
+      'exercise_defs',
+      {'weight_step': kg},
+      where: 'id = ?',
+      whereArgs: [defId],
+    );
+  }
+
+  Future<List<ExerciseDef>> defsWithoutStep() async {
+    final db = await _source.database;
+    final rows = await db.rawQuery('''
+      SELECT DISTINCT d.id, d.name, d.kind FROM exercise_defs d
+      JOIN exercises e ON e.def_id = d.id
+      WHERE d.kind = 'weighted' AND d.weight_step IS NULL
+    ''');
+    return [
+      for (final row in rows)
+        ExerciseDef(
+          id: row['id'] as int,
+          name: row['name'] as String,
+          kind: ExerciseKind.weighted,
+          logCount: 0,
+        ),
+    ];
   }
 
   Future<void> deleteDef(int defId) async {

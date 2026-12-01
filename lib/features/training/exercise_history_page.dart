@@ -18,6 +18,7 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
   static final _repository = TrainingRepository(AppDatabase.instance);
 
   late String _name = widget.exercise.name;
+  late double? _step = widget.exercise.weightStep;
   List<SessionLog> _sessions = const [];
   bool _loading = true;
 
@@ -128,6 +129,45 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
     }
   }
 
+  Future<void> _editStep() async {
+    final current = _step ?? defaultWeightStep;
+    final controller = TextEditingController(
+      text: trimNumber(Units.fromKg(current)),
+    );
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Weight step'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            suffixText: Units.weight.label,
+            helperText: 'How much to add when every set hits the top',
+            helperMaxLines: 2,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final parsed = double.tryParse(value?.trim().replaceAll(',', '.') ?? '');
+    if (parsed == null || parsed <= 0) return;
+    final kg = Units.toKg(parsed);
+    await _repository.setWeightStep(widget.exercise.defId, kg);
+    if (mounted) setState(() => _step = kg);
+  }
+
   Future<void> _deleteExercise() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -221,6 +261,22 @@ class _ExerciseHistoryPageState extends State<ExerciseHistoryPage> {
                     ],
                   ),
                 ),
+                if (_kind.usesWeight)
+                  ListTile(
+                    leading: const Icon(Icons.trending_up),
+                    title: Text(
+                      'Goes up by '
+                      '${trimNumber(Units.fromKg(_step ?? defaultWeightStep))} '
+                      '${Units.weight.label}',
+                    ),
+                    subtitle: Text(
+                      _step == null
+                          ? 'Default step. Tap to set your own.'
+                          : 'Suggested when every set hits the top',
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: _editStep,
+                  ),
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 220,

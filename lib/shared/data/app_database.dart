@@ -9,7 +9,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _fileName = 'calory_tracker.db';
-  static const _version = 9;
+  static const _version = 10;
 
   Future<Database>? _opening;
 
@@ -156,7 +156,8 @@ class AppDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         name_key TEXT NOT NULL UNIQUE,
-        kind TEXT NOT NULL DEFAULT 'weighted'
+        kind TEXT NOT NULL DEFAULT 'weighted',
+        weight_step REAL
       )
     ''',
     '''
@@ -314,6 +315,9 @@ class AppDatabase {
       await migrateFoodSnapshots(db);
     }
     if (oldVersion < 9) await migrateRound2(db);
+    if (oldVersion < 10) {
+      await _addColumn(db, 'exercise_defs', 'weight_step REAL');
+    }
   }
 
   static Future<void> _addColumn(

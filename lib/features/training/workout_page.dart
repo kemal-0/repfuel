@@ -210,13 +210,23 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void _prefill() {
     final entry = _current;
     final previous = entry.done.lastOrNull ?? _lastSessionSet(entry);
-    final kg = previous?.kg;
+    final suggested = entry.done.isEmpty ? _suggested(entry) : null;
+    final kg = suggested ?? previous?.kg;
     _weight.text = kg == null ? '' : trimNumber(Units.fromKg(kg));
-    _amount.text = previous?.amount == null
+    _amount.text = suggested != null
+        ? '${entry.exercise.target.min}'
+        : previous?.amount == null
         ? ''
         : trimNumber(previous!.amount!);
     _error = null;
   }
+
+  double? _suggested(_Entry entry) => suggestedWeight(
+    entry.exercise.kind,
+    entry.exercise.target,
+    entry.last,
+    entry.exercise.weightStep,
+  );
 
   SetLog? _lastSessionSet(_Entry entry) {
     final sets = entry.last?.sets ?? const <SetLog>[];
@@ -462,11 +472,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
             ],
           ),
         ),
-        if (shouldAddWeight(kind, exercise.target, last))
+        if (_suggested(entry) case final next?)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Every set hit the top of the range. Try adding weight.',
+              'Every set hit the top of the range last time. '
+              'Try ${trimNumber(Units.fromKg(next))} ${Units.weight.label}.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.primary,
               ),

@@ -124,6 +124,20 @@ bool shouldAddWeight(ExerciseKind kind, TargetRange target, SessionLog? last) {
   );
 }
 
+const defaultWeightStep = 2.5;
+
+double? suggestedWeight(
+  ExerciseKind kind,
+  TargetRange target,
+  SessionLog? last,
+  double? step,
+) {
+  if (!shouldAddWeight(kind, target, last)) return null;
+  final top = last!.top(kind);
+  if (top == null) return null;
+  return top + (step ?? defaultWeightStep);
+}
+
 const defaultRestSeconds = 90;
 
 int restSeconds(TargetRange? rest) => rest?.min ?? defaultRestSeconds;

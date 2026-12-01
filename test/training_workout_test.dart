@@ -130,6 +130,17 @@ void main() {
       expect(await repository.lastSetAt(workout.id), isNotNull);
     });
 
+    test('weight steps are stored per exercise', () async {
+      final day = await plan(['Squat', 'Curl']);
+      expect((await repository.defsWithoutStep()).length, 2);
+      final squat = day.exercises.first.defId;
+      await repository.setWeightStep(squat, 5);
+      final missing = await repository.defsWithoutStep();
+      expect(missing.single.name, 'Curl');
+      final reloaded = (await repository.days()).first.exercises.first;
+      expect(reloaded.weightStep, 5);
+    });
+
     test('rest days need a split', () async {
       final db = await AppDatabase.instance.database;
       final monday = DateTime(2026, 3, 2);

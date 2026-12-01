@@ -1,4 +1,5 @@
 import 'package:custom_tracker/features/training/data/training_repository.dart';
+import 'package:custom_tracker/features/training/data/weight_steps.dart';
 import 'package:custom_tracker/features/training/rest_timer.dart';
 import 'package:custom_tracker/features/training/workout_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -48,6 +49,39 @@ void main() {
     test('false for unweighted kinds', () {
       final last = session(const [SetLog(amount: 15)]);
       expect(shouldAddWeight(ExerciseKind.bodyweight, target, last), isFalse);
+    });
+  });
+
+  group('suggestedWeight', () {
+    const target = TargetRange(8, 12);
+    final topped = session(const [
+      SetLog(kg: 60, amount: 12),
+      SetLog(kg: 60, amount: 12),
+    ]);
+
+    test('adds the exercise step to the top weight', () {
+      expect(suggestedWeight(ExerciseKind.weighted, target, topped, 5), 65);
+    });
+
+    test('falls back to the default step', () {
+      expect(
+        suggestedWeight(ExerciseKind.weighted, target, topped, null),
+        60 + defaultWeightStep,
+      );
+    });
+
+    test('nothing when a set fell short', () {
+      final short = session(const [SetLog(kg: 60, amount: 9)]);
+      expect(suggestedWeight(ExerciseKind.weighted, target, short, 5), isNull);
+    });
+  });
+
+  group('parseWeightSteps', () {
+    test('keeps known ids with sensible steps', () {
+      const raw =
+          '{"steps":[{"id":1,"kg":5},{"id":2,"kg":0.1},{"id":3,"kg":2.5},'
+          '{"id":9,"kg":2}]}';
+      expect(parseWeightSteps(raw, [1, 2, 3]), {1: 5.0, 3: 2.5});
     });
   });
 

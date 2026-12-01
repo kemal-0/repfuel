@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:custom_tracker/features/training/data/training_repository.dart';
+import 'package:custom_tracker/features/training/data/weight_steps.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/widgets/search_picker.dart';
 import 'package:flutter/material.dart';
@@ -80,6 +83,7 @@ class _DayEditPageState extends State<DayEditPage> {
       name: _nameController.text,
       slots: [..._slots, ..._moved],
     );
+    unawaited(fillWeightSteps(_repository));
     if (!mounted) return false;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()

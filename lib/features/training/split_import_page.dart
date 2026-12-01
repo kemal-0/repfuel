@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:custom_tracker/features/training/data/split_parser.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
+import 'package:custom_tracker/features/training/data/weight_steps.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/name_key.dart';
@@ -423,6 +425,7 @@ class _SplitImportPageState extends State<SplitImportPage> {
           slots: [for (final row in day.rows) _slotFor(programDay.id, row)],
         );
       }
+      unawaited(fillWeightSteps(_repository));
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
