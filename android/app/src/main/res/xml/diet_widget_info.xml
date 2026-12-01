@@ -3,9 +3,11 @@
     android:description="@string/widget_diet_description"
     android:initialLayout="@layout/widget_diet"
     android:minWidth="180dp"
-    android:minHeight="70dp"
+    android:minHeight="110dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="40dp"
+    android:minResizeHeight="110dp"
     android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="3"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

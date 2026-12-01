@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,21 +27,47 @@ void main() {
   group('workoutWidgetText', () {
     test('rest day', () {
       final text = workoutWidgetText(_day('', 0), 1);
-      expect(text.title, 'Monday');
-      expect(text.body, 'Rest day');
-      expect(workoutWidgetText(null, 3).body, 'Rest day');
+      expect(text.title, 'Rest');
+      expect(text.subtitle, 'Monday');
+      expect(text.exercises, '[]');
+      expect(workoutWidgetText(null, 3).title, 'Rest');
+      expect(workoutWidgetText(_day('Recovery', 0), 1).title, 'Recovery');
     });
 
-    test('lists exercises with targets', () {
-      final text = workoutWidgetText(_day('Push', 2), 1);
+    test('lists every exercise with scheme', () {
+      final text = workoutWidgetText(_day('Push', 8), 1);
       expect(text.title, 'Push');
-      expect(text.body, 'Lift 0  3 x 8–12\nLift 1  3 x 8–12');
+      final items = jsonDecode(text.exercises) as List;
+      expect(items, hasLength(8));
+      expect(items.first, {'n': 'Lift 0', 's': '3 x 8–12'});
     });
 
-    test('caps at five exercises with overflow count', () {
-      final lines = workoutWidgetText(_day('Push', 8), 1).body.split('\n');
-      expect(lines, hasLength(6));
-      expect(lines.last, '+3 more');
+    test('unnamed training day uses weekday', () {
+      expect(workoutWidgetText(_day('', 2), 2).title, 'Tuesday');
+    });
+
+    test('includes last weight', () {
+      final day = ProgramDay(
+        id: 1,
+        weekday: 1,
+        name: 'Push',
+        exercises: [
+          Exercise(
+            id: 1,
+            defId: 1,
+            dayId: 1,
+            name: 'Bench',
+            kind: ExerciseKind.weighted,
+            sets: 3,
+            target: const TargetRange(8, 12),
+            rest: null,
+            position: 0,
+            currentKg: 60,
+          ),
+        ],
+      );
+      final items = jsonDecode(workoutWidgetText(day, 1).exercises) as List;
+      expect((items.single as Map)['w'], contains('60'));
     });
   });
 
@@ -54,6 +82,11 @@ void main() {
       expect(text.calories, '1,234 / 2,000 kcal');
       expect(text.protein, '86 / 150 g protein');
       expect(text.remaining, '766 kcal left');
+      expect(text.headline, '766');
+      expect(text.headlineLabel, 'kcal left');
+      expect(text.caloriesPercent, 62);
+      expect(text.proteinPercent, 57);
+      expect(text.over, false);
     });
 
     test('over target', () {
@@ -64,6 +97,9 @@ void main() {
         proteinTarget: 0,
       );
       expect(text.remaining, '300 kcal over');
+      expect(text.headline, '300');
+      expect(text.caloriesPercent, 100);
+      expect(text.over, true);
       expect(text.protein, '10 g protein');
     });
 
@@ -76,6 +112,8 @@ void main() {
       );
       expect(text.calories, '500 kcal');
       expect(text.remaining, '');
+      expect(text.headline, '500');
+      expect(text.headlineLabel, 'kcal eaten');
     });
   });
 }

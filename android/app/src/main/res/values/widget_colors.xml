@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_background">#FFFFFFFF</color>
-    <color name="widget_text_primary">#FF1C1B1F</color>
-    <color name="widget_text_secondary">#FF49454F</color>
+    <color name="widget_diet_bg_start">#FFF3F9F5</color>
+    <color name="widget_diet_bg_end">#FFDCEEE3</color>
+    <color name="widget_workout_bg_start">#FFF4F3FC</color>
+    <color name="widget_workout_bg_end">#FFDEDBF3</color>
+    <color name="widget_text_primary">#FF16191A</color>
+    <color name="widget_text_secondary">#FF4A5552</color>
+    <color name="widget_accent">#FF1F7A55</color>
+    <color name="widget_accent_alt">#FF3A63C8</color>
+    <color name="widget_accent_workout">#FF5448C8</color>
+    <color name="widget_warning">#FFC13B30</color>
+    <color name="widget_track">#26000000</color>
+    <color name="widget_chip_bg">#26000000</color>
 </resources>

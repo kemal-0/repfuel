@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_workout_description">Today\'s workout and exercise targets</string>
-    <string name="widget_diet_description">Today\'s calories, protein and calories remaining</string>
+    <string name="widget_workout_description">Today\'s workout with every exercise and target</string>
+    <string name="widget_diet_description">Calories left, calories and protein progress</string>
+    <string name="widget_workout_empty">No exercises today</string>
+    <string name="widget_workout_default_title">Workout</string>
+    <string name="widget_diet_default_label">Open the app to sync</string>
 </resources>
