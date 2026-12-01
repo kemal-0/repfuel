@@ -30,6 +30,7 @@ Future<AmountResult?> showAmountSheet({
   double? cupGrams,
   double? initialAmount,
   AmountUnit? initialUnit,
+  double? initialBase,
   List<Food> variants = const [],
   Food? selected,
   bool savesPieceSize = false,
@@ -47,6 +48,7 @@ Future<AmountResult?> showAmountSheet({
     cupGrams: cupGrams,
     initialAmount: initialAmount,
     initialUnit: initialUnit,
+    initialBase: initialBase,
     variants: variants,
     selected: selected,
     savesPieceSize: savesPieceSize,
@@ -64,6 +66,7 @@ class _AmountSheet extends StatefulWidget {
     required this.cupGrams,
     required this.initialAmount,
     required this.initialUnit,
+    required this.initialBase,
     required this.variants,
     required this.selected,
     required this.savesPieceSize,
@@ -78,6 +81,7 @@ class _AmountSheet extends StatefulWidget {
   final double? cupGrams;
   final double? initialAmount;
   final AmountUnit? initialUnit;
+  final double? initialBase;
   final List<Food> variants;
   final Food? selected;
   final bool savesPieceSize;
@@ -109,9 +113,32 @@ class _AmountSheetState extends State<_AmountSheet> {
     return _knownPiece != null ? AmountUnit.pieces : _units.first;
   }
 
-  late final _amount = TextEditingController(
-    text: _format(widget.initialAmount ?? _defaultAmount(_unit)),
-  );
+  late final _amount = TextEditingController(text: _format(_initialAmount()));
+
+  double _initialAmount() {
+    final initial = widget.initialAmount;
+    if (initial == null) return _defaultAmount(_unit);
+    if (widget.initialUnit == null || widget.initialUnit == _unit) {
+      return initial;
+    }
+    final base = widget.initialBase;
+    if (base == null) return _defaultAmount(_unit);
+    final converted = _unit.fromBase(
+      base,
+      pieceSize: _knownPiece,
+      cupGrams: _cupGrams,
+    );
+    return converted > 0 ? _rounded(_unit, converted) : _defaultAmount(_unit);
+  }
+
+  static double _rounded(AmountUnit unit, double value) {
+    if (unit == AmountUnit.grams || unit == AmountUnit.millilitres) {
+      return value.roundToDouble();
+    }
+    final quarter = (value * 4).round() / 4;
+    return quarter > 0 ? quarter : value;
+  }
+
   final _pieceSize = TextEditingController();
 
   @override
@@ -130,7 +157,9 @@ class _AmountSheetState extends State<_AmountSheet> {
   static String _format(double value) {
     if (value == value.roundToDouble()) return value.round().toString();
     final fixed = value.toStringAsFixed(value < 10 ? 2 : 1);
-    return fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    return fixed
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
   }
 
   static double? _parse(String text) {
@@ -165,14 +194,22 @@ class _AmountSheetState extends State<_AmountSheet> {
               pieceSize: _effectivePieceSize,
               cupGrams: _cupGrams,
             );
-      final value = converted == null || converted <= 0
-          ? _defaultAmount(unit)
-          : converted;
-      final quarter = (value * 4).round() / 4;
       _amount.text = _format(
-        unit == AmountUnit.grams || unit == AmountUnit.millilitres
-            ? value.roundToDouble()
-            : (quarter > 0 ? quarter : value),
+        converted == null || converted <= 0
+            ? _defaultAmount(unit)
+            : _rounded(unit, converted),
+      );
+    });
+  }
+
+  void _selectVariant(Food variant) {
+    final base = _base;
+    setState(() {
+      _food = variant;
+      if (_units.contains(_unit)) return;
+      _unit = _units.first;
+      _amount.text = _format(
+        base == null ? _defaultAmount(_unit) : _rounded(_unit, base),
       );
     });
   }
@@ -244,7 +281,7 @@ class _AmountSheetState extends State<_AmountSheet> {
                     label: Text(variant.variant ?? 'Default'),
                     selected: _food?.id == variant.id,
                     showCheckmark: false,
-                    onSelected: (_) => setState(() => _food = variant),
+                    onSelected: (_) => _selectVariant(variant),
                   ),
               ],
             ),

@@ -84,9 +84,8 @@ class _MealSheetState extends State<MealSheet> {
   }
 
   Future<void> _addFood() async {
-    final food = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => const FoodSearchPage()),
-    );
+    final food = await Navigator.of(context)
+        .push<Food>(MaterialPageRoute(builder: (_) => const FoodSearchPage()));
     if (food == null || food.id == null || !mounted) return;
     final variants = [food, ...await _foods.variantsOf(food.id!)];
     if (!mounted) return;
@@ -182,11 +181,13 @@ class _MealSheetState extends State<MealSheet> {
     }
     if (!mounted) return;
     if (items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Only foods from your database can go in a preset.'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Only foods from your database can go in a preset.'),
+          ),
+        );
       return;
     }
     await Navigator.of(context).push<bool>(
@@ -227,6 +228,7 @@ class _MealSheetState extends State<MealSheet> {
       cupGrams: food?.cupGrams,
       initialAmount: item.enteredAmount ?? item.grams,
       initialUnit: item.enteredUnit,
+      initialBase: item.grams,
       savesPieceSize: food != null,
       time: TimeOfDay.fromDateTime(item.loggedAt),
     );

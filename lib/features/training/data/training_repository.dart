@@ -639,6 +639,16 @@ class TrainingRepository {
     });
   }
 
+  Future<DateTime?> lastSetAt(int workoutId) async {
+    final db = await _source.database;
+    final rows = await db.rawQuery(
+      'SELECT MAX(logged_at) AS last FROM set_logs WHERE workout_id = ?',
+      [workoutId],
+    );
+    final last = rows.first['last'] as int?;
+    return last == null ? null : DateTime.fromMillisecondsSinceEpoch(last);
+  }
+
   Future<bool> workoutHasSets(int workoutId) async {
     final db = await _source.database;
     final rows = await db.rawQuery(

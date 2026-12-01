@@ -166,11 +166,14 @@ class DiaryRepository {
 
   static Future<bool> isRestDay(DatabaseExecutor db, DateTime day) async {
     final rows = await db.rawQuery(
-      'SELECT COUNT(*) AS n FROM exercises e '
-      'JOIN program_days d ON d.id = e.day_id WHERE d.weekday = ?',
+      'SELECT COUNT(*) AS total, '
+      'SUM(CASE WHEN d.weekday = ? THEN 1 ELSE 0 END) AS today '
+      'FROM exercises e JOIN program_days d ON d.id = e.day_id',
       [day.weekday],
     );
-    return ((rows.first['n'] as int?) ?? 0) == 0;
+    final total = (rows.first['total'] as int?) ?? 0;
+    final today = (rows.first['today'] as int?) ?? 0;
+    return total > 0 && today == 0;
   }
 
   static Future<Map<String, Object?>> goalRow(

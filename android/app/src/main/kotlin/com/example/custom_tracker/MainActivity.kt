@@ -22,7 +22,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "setShowWhenLocked") {
                     workoutActive = call.arguments as? Boolean ?: false
-                    allowOverLockScreen(workoutActive)
+                    if (workoutActive) allowOverLockScreen(true)
                     result.success(null)
                 } else {
                     result.notImplemented()

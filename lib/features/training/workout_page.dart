@@ -6,7 +6,6 @@ import 'package:custom_tracker/features/training/lock_screen.dart';
 import 'package:custom_tracker/features/training/rest_timer.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
-import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/playful.dart';
@@ -204,11 +203,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
         _prefill();
       }
     });
-    if (first < 0) {
-      unawaited(_enterSummary());
-    } else {
-      unawaited(WorkoutLock.set(true));
-    }
+    unawaited(WorkoutLock.set(true));
+    if (first < 0) unawaited(_enterSummary(reopened: true));
   }
 
   void _prefill() {
@@ -251,11 +247,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
-  Future<void> _enterSummary() async {
-    unawaited(WorkoutLock.set(false));
+  Future<void> _enterSummary({bool reopened = false}) async {
     final workout = _workout;
     if (workout == null) return;
-    _endedAt = DateTime.now();
+    _endedAt =
+        (reopened ? await _repository.lastSetAt(workout.id) : null) ??
+        DateTime.now();
     await _repository.setWorkoutRest(
       workout.id,
       _restBase + _timer.totalRested,
@@ -277,8 +274,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final workout = _workout;
     if (workout == null || _busy) return;
     _busy = true;
-    await _repository.saveWorkout(workout.id, now: _endedAt);
-    await SettingsStore.instance.setWorkoutFinishedDay(dayKey(DateTime.now()));
+    try {
+      await _repository.saveWorkout(workout.id, now: _endedAt);
+      await SettingsStore.instance.setWorkoutFinishedDay(workout.day);
+    } finally {
+      _busy = false;
+    }
     _settled = true;
     if (mounted) Navigator.of(context).pop(true);
   }
@@ -308,7 +309,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
     );
     if (confirmed != true || !mounted) return;
     _busy = true;
-    await _repository.discardWorkout(workout.id);
+    try {
+      await _repository.discardWorkout(workout.id);
+    } finally {
+      _busy = false;
+    }
     _settled = true;
     if (mounted) Navigator.of(context).pop(false);
   }
@@ -334,12 +339,22 @@ class _WorkoutPageState extends State<WorkoutPage> {
     _busy = true;
     entry.done.add(set);
     entry.closed = entry.isDone;
-    await _repository.logWorkoutSets(
-      _workout!,
-      entry.exercise.defId,
-      entry.done,
-    );
-    _busy = false;
+    try {
+      await _repository.logWorkoutSets(
+        _workout!,
+        entry.exercise.defId,
+        entry.done,
+      );
+    } catch (_) {
+      entry.done.removeLast();
+      entry.closed = false;
+      if (mounted) {
+        setState(() => _error = 'Could not save that set. Try again.');
+      }
+      return;
+    } finally {
+      _busy = false;
+    }
     if (!mounted) return;
     setState(() => _moveOn(rest: true, from: entry));
   }
@@ -545,8 +560,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
               Row(
                 children: [
                   _HeroStat('Total', workoutSpan(duration)),
+                  const SizedBox(width: 12),
                   _HeroStat('Working', workoutSpan(working)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
                   _HeroStat('Resting', workoutSpan(rested)),
+                  const SizedBox(width: 12),
                   _HeroStat('Sets', '$sets'),
                 ],
               ),
@@ -620,9 +642,14 @@ class _HeroStat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
+            ),
           ),
           Text(
             label,

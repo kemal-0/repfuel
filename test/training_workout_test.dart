@@ -1,3 +1,4 @@
+import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/training/workout_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -117,6 +118,32 @@ void main() {
       )).single;
       expect(row['saved'], 1);
       expect(row['ended_at'], isNotNull);
+    });
+
+    test('last set time comes from the workout sets', () async {
+      final day = await plan(['Bench']);
+      final workout = await repository.beginWorkout(day);
+      expect(await repository.lastSetAt(workout.id), isNull);
+      await repository.logWorkoutSets(workout, day.exercises.first.defId, [
+        set,
+      ]);
+      expect(await repository.lastSetAt(workout.id), isNotNull);
+    });
+
+    test('rest days need a split', () async {
+      final db = await AppDatabase.instance.database;
+      final monday = DateTime(2026, 3, 2);
+      expect(await DiaryRepository.isRestDay(db, monday), isFalse);
+      final day = await plan(['Bench']);
+      final planned = DateTime(2026, 3, 2 + (day.weekday - 1));
+      expect(await DiaryRepository.isRestDay(db, planned), isFalse);
+      expect(
+        await DiaryRepository.isRestDay(
+          db,
+          planned.add(const Duration(days: 1)),
+        ),
+        isTrue,
+      );
     });
 
     test('duration history only compares identical plans', () async {
@@ -289,6 +316,11 @@ void main() {
       expect(find.text('Save'), findsOneWidget);
       expect(find.text('Discard'), findsOneWidget);
       expect(find.text('No comparable history yet'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Total volume'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Total volume'), findsOneWidget);
       expect(find.textContaining('600 kg'), findsWidgets);
 

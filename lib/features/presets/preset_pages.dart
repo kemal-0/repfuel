@@ -71,9 +71,8 @@ class _PresetPickerState extends State<_PresetPicker> {
   }
 
   Future<void> _create() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const PresetEditPage()),
-    );
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const PresetEditPage()));
     if (saved == true) await _load();
   }
 
@@ -147,9 +146,8 @@ class _PresetPickerState extends State<_PresetPicker> {
 Future<PresetItem?> _pickItem(BuildContext context, {PresetItem? item}) async {
   var food = item?.food;
   if (food == null) {
-    final picked = await Navigator.of(context).push<Food>(
-      MaterialPageRoute(builder: (_) => const FoodSearchPage()),
-    );
+    final picked = await Navigator.of(context)
+        .push<Food>(MaterialPageRoute(builder: (_) => const FoodSearchPage()));
     if (picked == null || picked.id == null || !context.mounted) return null;
     food = picked;
   }
@@ -167,6 +165,7 @@ Future<PresetItem?> _pickItem(BuildContext context, {PresetItem? item}) async {
     cupGrams: food.cupGrams,
     initialAmount: item?.enteredAmount ?? item?.grams,
     initialUnit: item?.enteredUnit,
+    initialBase: item?.grams,
     variants: variants,
     selected: food,
     savesPieceSize: true,
@@ -343,7 +342,12 @@ class _PresetEditPageState extends State<PresetEditPage> {
     final name = _name.text.trim();
     if (name.isEmpty || _items.isEmpty) return;
     await _presets.save(
-      Preset(id: widget.preset?.id, name: name, imagePath: _image, items: _items),
+      Preset(
+        id: widget.preset?.id,
+        name: name,
+        imagePath: _image,
+        items: _items,
+      ),
     );
     if (mounted) Navigator.of(context).pop(true);
   }
