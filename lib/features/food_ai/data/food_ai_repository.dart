@@ -1,12 +1,10 @@
+import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/food_images.dart';
-import 'package:custom_tracker/shared/data/settings_store.dart';
-import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:custom_tracker/shared/name_key.dart';
-import 'package:sqflite/sqflite.dart';
 
 class FoodAiRepository {
   const FoodAiRepository(this._source);
@@ -20,23 +18,12 @@ class FoodAiRepository {
   }) async {
     if (items.isEmpty) return;
     final db = await _source.database;
-    final settings = SettingsStore.instance;
-    final goal = {
-      'day': dayKey(loggedAt),
-      'calorie_target': await settings.calorieTarget(),
-      'protein_target': await settings.proteinTarget(),
-      'mode': (await settings.goalMode()).name,
-      'tolerance': await settings.goalTolerance(),
-    };
+    await DiaryRepository.stampGoal(db, loggedAt);
 
     await db.transaction((txn) async {
-      await txn.insert(
-        'day_goals',
-        goal,
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
       final known = {
-        for (final row in await txn.query('foods')) nameKey(row['name'] as String): row,
+        for (final row in await txn.query('foods'))
+          nameKey(Food.fromMap(row).displayName): row,
       };
       final existingIds = known.values.map((row) => row['id']).toSet();
 
@@ -56,6 +43,7 @@ class FoodAiRepository {
               carbsPer100g: item.per100.carbs,
               fatPer100g: item.per100.fat,
               micros: item.micros,
+              origin: EntryOrigin.ai,
             ).toMap(),
           );
           continue;
@@ -76,7 +64,7 @@ class FoodAiRepository {
         } else {
           final created = Food(
             name: item.name.trim(),
-            brand: item.brand,
+            category: item.category,
             caloriesPer100g: item.per100.calories,
             proteinPer100g: item.per100.protein,
             carbsPer100g: item.per100.carbs,
@@ -97,6 +85,7 @@ class FoodAiRepository {
             grams: item.base,
             loggedAt: loggedAt,
             meal: meal,
+            origin: EntryOrigin.ai,
           ).toMap(),
         );
       }
@@ -124,6 +113,15 @@ class FoodAiRepository {
           case FoodChangeAction.add:
             await txn.insert('foods', change.food!.toMap()..remove('id'));
           case FoodChangeAction.update:
+            if (change.food!.parentId == null &&
+                change.food!.name != change.current!.name) {
+              await txn.update(
+                'foods',
+                {'name': change.food!.name},
+                where: 'parent_id = ?',
+                whereArgs: [change.food!.id],
+              );
+            }
             await txn.update(
               'foods',
               change.food!.toMap()..remove('id'),
@@ -135,8 +133,7 @@ class FoodAiRepository {
               await txn.update(
                 'entries',
                 {
-                  'name': food.name,
-                  'brand': food.brand,
+                  'name': food.displayName,
                   'calories_per_100g': food.caloriesPer100g,
                   'protein_per_100g': food.proteinPer100g,
                   'carbs_per_100g': food.carbsPer100g,

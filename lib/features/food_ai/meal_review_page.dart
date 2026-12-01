@@ -2,7 +2,11 @@ import 'package:custom_tracker/features/food_ai/data/food_ai.dart';
 import 'package:custom_tracker/features/food_ai/data/food_ai_repository.dart';
 import 'package:custom_tracker/shared/amount_unit.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/food_category.dart';
+import 'package:custom_tracker/shared/widgets/playful.dart';
 import 'package:flutter/material.dart';
+
+enum ReviewOutcome { logged, refine }
 
 class MealReviewPage extends StatefulWidget {
   const MealReviewPage({
@@ -31,14 +35,12 @@ class _MealReviewPageState extends State<MealReviewPage> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await _repository.logMeal(
-      _items,
-      loggedAt: widget.loggedAt,
-      meal: widget.meal,
+    await atLeast(
+      _repository.logMeal(_items, loggedAt: widget.loggedAt, meal: widget.meal),
     );
     if (!mounted) return;
     _done = true;
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop(ReviewOutcome.logged);
   }
 
   Future<void> _confirmLeave() async {
@@ -61,7 +63,7 @@ class _MealReviewPageState extends State<MealReviewPage> {
     );
     if (leave == true && mounted) {
       _done = true;
-      Navigator.of(context).pop(false);
+      Navigator.of(context).pop();
     }
   }
 
@@ -76,7 +78,19 @@ class _MealReviewPageState extends State<MealReviewPage> {
         if (!didPop) _confirmLeave();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Check before logging')),
+        appBar: AppBar(
+          title: const Text('Check before logging'),
+          actions: [
+            TextButton.icon(
+              onPressed: () {
+                _done = true;
+                Navigator.of(context).pop(ReviewOutcome.refine);
+              },
+              icon: const Icon(Icons.edit_note),
+              label: const Text('Clarify'),
+            ),
+          ],
+        ),
         bottomNavigationBar: _items.isEmpty
             ? null
             : SafeArea(
@@ -87,7 +101,13 @@ class _MealReviewPageState extends State<MealReviewPage> {
                     16,
                     16 + MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                  child: FilledButton(
+                  child: FilledButton.icon(
+                    icon: _saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check),
                     onPressed:
                         _saving ||
                             _items.any(
@@ -96,7 +116,7 @@ class _MealReviewPageState extends State<MealReviewPage> {
                             )
                         ? null
                         : _save,
-                    child: Text('Log ${total.round()} kcal'),
+                    label: Text('Log ${total.round()} kcal'),
                   ),
                 ),
               ),
@@ -169,6 +189,27 @@ class _ItemCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                PopupMenuButton<FoodCategory>(
+                  tooltip: 'Category',
+                  enabled: !item.isMatched,
+                  initialValue: item.category,
+                  onSelected: (category) {
+                    item.category = category;
+                    onChanged();
+                  },
+                  itemBuilder: (_) => [
+                    for (final category in FoodCategory.values)
+                      PopupMenuItem(
+                        value: category,
+                        child: Text('${category.emoji}  ${category.label}'),
+                      ),
+                  ],
+                  child: EmojiBadge(
+                    (item.category ?? FoodCategory.other).emoji,
+                    size: 40,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: item.isMatched
                       ? Text(item.name, style: theme.textTheme.titleSmall)
@@ -190,6 +231,29 @@ class _ItemCard extends StatelessWidget {
                   tooltip: 'Remove',
                 ),
               ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (item.isMatched)
+                    const TagChip('My food', icon: Icons.bookmark)
+                  else
+                    TagChip(
+                      'AI estimate',
+                      icon: Icons.auto_awesome,
+                      color: theme.colorScheme.tertiary,
+                    ),
+                  if (item.note != null)
+                    TagChip(
+                      item.note!,
+                      icon: Icons.help_outline,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             Row(

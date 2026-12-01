@@ -3,6 +3,7 @@ import 'package:custom_tracker/features/food_ai/data/food_ai_repository.dart';
 import 'package:custom_tracker/features/food_search/data/food_search_repository.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
+import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/widgets/ai_status.dart';
 import 'package:flutter/material.dart';
 
@@ -114,42 +115,107 @@ class _FoodAssistantPageState extends State<FoodAssistantPage> {
     );
   }
 
-  static String _macros(double kcal, double p, double c, double f) =>
-      '${kcal.round()} kcal  ·  P ${p.round()}  C ${c.round()}  F ${f.round()}';
+  static String _macros(Food food) =>
+      '${food.caloriesPer100g.round()} kcal  ·  P ${food.proteinPer100g.round()}'
+      '  C ${food.carbsPer100g.round()}  F ${food.fatPer100g.round()}'
+      '  per 100 ${food.basis.label}';
 
-  String _title(FoodChange change) => switch (change.action) {
-    FoodChangeAction.add => 'Add ${change.food!.name}',
-    FoodChangeAction.update => 'Update ${change.current!.name}',
-    FoodChangeAction.delete => 'Delete ${change.current!.name}',
-  };
+  static String _name(Food food) =>
+      '${food.category?.emoji ?? ''} ${food.displayName}'.trim();
 
-  String _detail(FoodChange change) {
+  List<String> _detail(FoodChange change) {
     final current = change.current;
     final food = change.food;
-    final before = current == null
-        ? null
-        : _macros(
-            current.caloriesPer100g,
-            current.proteinPer100g,
-            current.carbsPer100g,
-            current.fatPer100g,
+    switch (change.action) {
+      case FoodChangeAction.add:
+        return [
+          if (change.parentName != null) 'Variation of ${change.parentName}',
+          if (food!.category != null) food.category!.label,
+          _macros(food),
+          if (food.cupGrams != null) '1 cup = ${food.cupGrams!.round()} g',
+        ];
+      case FoodChangeAction.delete:
+        return [_macros(current!), 'Logged entries keep their numbers'];
+      case FoodChangeAction.update:
+        final lines = <String>[];
+        if (food!.displayName != current!.displayName) {
+          lines.add('Name: ${current.displayName} → ${food.displayName}');
+        }
+        if (food.category != current.category) {
+          lines.add(
+            'Category: ${current.category?.label ?? 'none'} → '
+            '${food.category?.label ?? 'none'}',
           );
-    final after = food == null
-        ? null
-        : _macros(
-            food.caloriesPer100g,
-            food.proteinPer100g,
-            food.carbsPer100g,
-            food.fatPer100g,
-          );
-    return switch (change.action) {
-      FoodChangeAction.add => after!,
-      FoodChangeAction.update =>
-        food!.name == current!.name
-            ? '$before\n$after'
-            : 'Renamed to ${food.name}\n$before\n$after',
-      FoodChangeAction.delete => '$before\nLogged entries keep their numbers',
-    };
+        }
+        if (_macros(food) != _macros(current)) {
+          lines.add('Was ${_macros(current)}');
+          lines.add('Now ${_macros(food)}');
+        }
+        if (food.cupGrams != current.cupGrams) {
+          lines.add('1 cup = ${food.cupGrams?.round() ?? '-'} g');
+        }
+        return lines.isEmpty ? ['Micronutrients only'] : lines;
+    }
+  }
+
+  Widget _section(
+    ThemeData theme,
+    String title,
+    IconData icon,
+    Color color,
+    List<FoodChange> changes,
+  ) {
+    if (changes.isEmpty) return const SizedBox.shrink();
+    final all = changes.every((change) => change.selected);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: color.withValues(alpha: 0.14),
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+              child: Row(
+                children: [
+                  Icon(icon, color: color, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '$title  ·  ${changes.length}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      for (final change in changes) {
+                        change.selected = !all;
+                      }
+                    }),
+                    child: Text(all ? 'None' : 'All'),
+                  ),
+                ],
+              ),
+            ),
+            for (final change in changes)
+              CheckboxListTile(
+                value: change.selected,
+                title: Text(
+                  _name(change.food ?? change.current!),
+                  style: theme.textTheme.titleSmall,
+                ),
+                subtitle: Text(_detail(change).join('\n')),
+                onChanged: (value) =>
+                    setState(() => change.selected = value ?? false),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -181,7 +247,9 @@ class _FoodAssistantPageState extends State<FoodAssistantPage> {
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
-              hintText: 'Find duplicates, or check for wrong protein values',
+              hintText:
+                  'Sort my foods into categories, add a cooked variant of rice, '
+                  'find duplicates',
               border: OutlineInputBorder(),
             ),
           ),
@@ -208,16 +276,36 @@ class _FoodAssistantPageState extends State<FoodAssistantPage> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(reply.comment, style: theme.textTheme.bodyMedium),
             ),
-          for (final change in changes)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              isThreeLine: true,
-              value: change.selected,
-              title: Text(_title(change)),
-              subtitle: Text(_detail(change)),
-              onChanged: (value) =>
-                  setState(() => change.selected = value ?? false),
-            ),
+          _section(
+            theme,
+            'New foods',
+            Icons.add_circle_outline,
+            Colors.green.shade600,
+            [
+              for (final change in changes)
+                if (change.action == FoodChangeAction.add) change,
+            ],
+          ),
+          _section(
+            theme,
+            'Edits',
+            Icons.edit_outlined,
+            theme.colorScheme.primary,
+            [
+              for (final change in changes)
+                if (change.action == FoodChangeAction.update) change,
+            ],
+          ),
+          _section(
+            theme,
+            'Deletions',
+            Icons.delete_outline,
+            theme.colorScheme.error,
+            [
+              for (final change in changes)
+                if (change.action == FoodChangeAction.delete) change,
+            ],
+          ),
         ],
       ),
     );

@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
-import 'package:custom_tracker/shared/net.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -41,8 +40,17 @@ String aiFailureMessage(String provider, int status, String body) {
   };
 }
 
+bool isTransientStatus(int status) =>
+    status == 408 || status == 429 || status == 529 || status >= 500;
+
 class AiCancelled extends AiException {
   AiCancelled() : super('Cancelled.');
+}
+
+class _StatusFailure implements Exception {
+  _StatusFailure(this.status, this.body);
+  final int status;
+  final String body;
 }
 
 class AiImage {
@@ -55,6 +63,7 @@ class AiClient {
   const AiClient();
 
   static const timeout = Duration(seconds: 90);
+  static const attempts = 3;
   static final status = ValueNotifier<String?>(null);
   static http.Client? _active;
   static bool _cancelled = false;
@@ -65,12 +74,15 @@ class AiClient {
     _cancelled = true;
     client.close();
   }
+
   static const _maxTokens = 16000;
 
   Future<String> complete(
     String prompt, {
-    AiImage? image,
+    String? system,
+    List<AiImage> images = const [],
     Map<String, Object?>? schema,
+    bool fast = false,
   }) async {
     final settings = SettingsStore.instance;
     final provider = await settings.aiProvider();
@@ -78,36 +90,76 @@ class AiClient {
     if (key == null || key.isEmpty) {
       throw AiException('Add your ${provider.label} API key in Profile first.');
     }
-    final model = await settings.aiModel(provider);
+    final model = fast
+        ? await settings.aiFastModel(provider)
+        : await settings.aiModel(provider);
+    final request = _Request(
+      prompt: prompt,
+      system: system,
+      key: key,
+      model: model,
+      images: images,
+      schema: schema,
+      fast: fast,
+    );
 
-    final client = http.Client();
-    _active = client;
     _cancelled = false;
+    Object? lastError;
     try {
-      status.value = 'Checking connection';
-      await ensureOnline(provider.host);
-      if (_cancelled) throw AiCancelled();
-      status.value = 'Waiting for ${provider.label}';
-      return await switch (provider) {
-        AiProvider.claude => _claude(client, prompt, key, model, image, schema),
-        AiProvider.openai => _openai(client, prompt, key, model, image, schema),
-      }.timeout(timeout);
-    } on AiException {
-      rethrow;
-    } catch (error) {
-      throw _failure(error, provider);
+      for (var attempt = 1; attempt <= attempts; attempt++) {
+        if (_cancelled) throw AiCancelled();
+        final client = http.Client();
+        _active = client;
+        status.value = attempt == 1
+            ? 'Waiting for ${provider.label}'
+            : 'Retrying (attempt $attempt of $attempts)';
+        try {
+          return await switch (provider) {
+            AiProvider.claude => _claude(client, request),
+            AiProvider.openai => _openai(client, request),
+          }.timeout(timeout);
+        } on AiException {
+          rethrow;
+        } on _StatusFailure catch (failure) {
+          lastError = failure;
+          if (!isTransientStatus(failure.status) || attempt == attempts) break;
+        } on SocketException catch (error) {
+          lastError = error;
+        } on http.ClientException catch (error) {
+          lastError = error;
+        } on HandshakeException catch (error) {
+          lastError = error;
+        } on TimeoutException catch (error) {
+          lastError = error;
+          break;
+        } catch (error) {
+          lastError = error;
+          break;
+        } finally {
+          client.close();
+        }
+        if (_cancelled) throw AiCancelled();
+        if (attempt < attempts) {
+          status.value = 'Connection hiccup, trying again';
+          await Future<void>.delayed(Duration(seconds: attempt * 2));
+        }
+      }
+      throw _failure(lastError, provider);
     } finally {
       status.value = null;
       _active = null;
-      client.close();
     }
   }
 
-  static AiException _failure(Object error, AiProvider provider) {
+  static AiException _failure(Object? error, AiProvider provider) {
     if (_cancelled) return AiCancelled();
     final label = provider.label;
     return AiException(switch (error) {
-      OfflineException() => 'No internet connection.',
+      _StatusFailure(:final status, :final body) => aiFailureMessage(
+        label,
+        status,
+        body,
+      ),
       TimeoutException() =>
         '$label did not answer within ${timeout.inSeconds} seconds. '
             'Try again.',
@@ -116,40 +168,36 @@ class AiClient {
       HandshakeException() =>
         'Secure connection to $label failed. '
             'Check the phone date and any VPN.',
-      SocketException() => 'The connection to $label was lost.',
+      SocketException() || http.ClientException() =>
+        'Could not reach $label after $attempts tries. '
+            'The connection looks unstable.',
       _ => 'Could not reach $label. Check your connection.',
     });
   }
 
-  Future<String> _claude(
-    http.Client client,
-    String prompt,
-    String key,
-    String model,
-    AiImage? image,
-    Map<String, Object?>? schema,
-  ) async {
+  Future<String> _claude(http.Client client, _Request request) async {
     final response = await client.post(
       Uri.parse('https://api.anthropic.com/v1/messages'),
       headers: {
-        'x-api-key': key,
+        'x-api-key': request.key,
         'anthropic-version': '2023-06-01',
         'anthropic-beta': 'server-side-fallback-2026-07-01',
         'Content-Type': 'application/json',
       },
       body: jsonEncode({
-        'model': model,
+        'model': request.model,
         'max_tokens': _maxTokens,
         'fallbacks': 'default',
+        'system': ?request.system,
         'output_config': {
-          'effort': 'medium',
-          'format': ?_claudeFormat(schema),
+          'effort': request.fast ? 'low' : 'medium',
+          'format': ?_claudeFormat(request.schema),
         },
         'messages': [
           {
             'role': 'user',
             'content': [
-              if (image != null)
+              for (final image in request.images)
                 {
                   'type': 'image',
                   'source': {
@@ -158,13 +206,13 @@ class AiClient {
                     'data': base64Encode(image.bytes),
                   },
                 },
-              {'type': 'text', 'text': prompt},
+              {'type': 'text', 'text': request.prompt},
             ],
           },
         ],
       }),
     );
-    _checkStatus(response, AiProvider.claude.label);
+    _checkStatus(response);
 
     final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
     if (body['stop_reason'] == 'refusal') {
@@ -184,38 +232,33 @@ class AiClient {
   static Map<String, Object?>? _claudeFormat(Map<String, Object?>? schema) =>
       schema == null ? null : {'type': 'json_schema', 'schema': schema};
 
-  Future<String> _openai(
-    http.Client client,
-    String prompt,
-    String key,
-    String model,
-    AiImage? image,
-    Map<String, Object?>? schema,
-  ) async {
+  Future<String> _openai(http.Client client, _Request request) async {
     final response = await client.post(
       Uri.parse('https://api.openai.com/v1/chat/completions'),
       headers: {
-        'Authorization': 'Bearer $key',
+        'Authorization': 'Bearer ${request.key}',
         'Content-Type': 'application/json',
       },
       body: jsonEncode({
-        'model': model,
+        'model': request.model,
         'max_completion_tokens': _maxTokens,
-        if (schema != null)
+        if (request.schema != null)
           'response_format': {
             'type': 'json_schema',
             'json_schema': {
               'name': 'result',
               'strict': true,
-              'schema': schema,
+              'schema': request.schema,
             },
           },
         'messages': [
+          if (request.system != null)
+            {'role': 'system', 'content': request.system},
           {
             'role': 'user',
             'content': [
-              {'type': 'text', 'text': prompt},
-              if (image != null)
+              {'type': 'text', 'text': request.prompt},
+              for (final image in request.images)
                 {
                   'type': 'image_url',
                   'image_url': {
@@ -229,7 +272,7 @@ class AiClient {
         ],
       }),
     );
-    _checkStatus(response, AiProvider.openai.label);
+    _checkStatus(response);
 
     final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
     final choices = body['choices'] as List;
@@ -241,15 +284,12 @@ class AiClient {
     return _nonEmpty(message['content'] as String? ?? '');
   }
 
-  static void _checkStatus(http.Response response, String provider) {
+  static void _checkStatus(http.Response response) {
     status.value = 'Reading the response';
     if (response.statusCode == 200) return;
-    throw AiException(
-      aiFailureMessage(
-        provider,
-        response.statusCode,
-        utf8.decode(response.bodyBytes, allowMalformed: true),
-      ),
+    throw _StatusFailure(
+      response.statusCode,
+      utf8.decode(response.bodyBytes, allowMalformed: true),
     );
   }
 
@@ -258,4 +298,24 @@ class AiClient {
     if (trimmed.isEmpty) throw AiException('Empty response.');
     return trimmed;
   }
+}
+
+class _Request {
+  const _Request({
+    required this.prompt,
+    required this.system,
+    required this.key,
+    required this.model,
+    required this.images,
+    required this.schema,
+    required this.fast,
+  });
+
+  final String prompt;
+  final String? system;
+  final String key;
+  final String model;
+  final List<AiImage> images;
+  final Map<String, Object?>? schema;
+  final bool fast;
 }
