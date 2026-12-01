@@ -559,12 +559,14 @@ rules exactly and do nothing else.
     required String text,
     List<AiImage> photos = const [],
     required List<Food> foods,
+    bool fast = false,
   }) async {
     final description = text.trim();
     final content = await _client.complete(
       system: _system,
       images: photos,
       schema: _mealSchema,
+      fast: fast,
       '''
 Turn the meal into logged food items.
 
