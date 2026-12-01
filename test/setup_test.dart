@@ -141,6 +141,8 @@ void main() {
       await tester.enterText(find.byType(TextField).at(1), '160');
       await tester.enterText(find.byType(TextField).at(2), '8');
       await tap(tester, 'Next');
+      expect(find.text('Starter foods'), findsOneWidget);
+      await tap(tester, 'Next');
 
       await tap(tester, 'OpenAI');
       await tester.enterText(find.byType(TextField), 'sk-test');
@@ -175,6 +177,7 @@ void main() {
       );
       expect(find.text('$expected'), findsWidgets);
       await tap(tester, 'Next');
+      await tap(tester, 'Next');
       await tap(tester, 'Skip');
       expect(await settings.calorieTarget(), expected);
       expect(await settings.proteinTarget(), 144);
@@ -188,7 +191,7 @@ void main() {
       await tap(tester, 'Next');
 
       expect(find.text('Enter a number from 500 to 20000'), findsOneWidget);
-      expect(find.text('Step 3 of 4'), findsOneWidget);
+      expect(find.text('Step 3 of 5'), findsOneWidget);
     });
 
     testWidgets('skipping the wizard keeps defaults', (tester) async {
@@ -207,6 +210,7 @@ void main() {
       await tap(tester, "Let's go");
       await tap(tester, 'Next');
       await tap(tester, 'Next');
+      await tap(tester, 'Next');
       await tester.enterText(find.byType(TextField), 'sk-wrong');
       await tap(tester, 'Finish');
 
@@ -221,6 +225,7 @@ void main() {
       await tap(tester, "Let's go");
       await tap(tester, 'Next');
       await tester.enterText(find.byType(TextField).at(0), '2300');
+      await tap(tester, 'Next');
       await tap(tester, 'Next');
       await tester.enterText(find.byType(TextField), 'sk-test');
       await tap(tester, 'Skip');

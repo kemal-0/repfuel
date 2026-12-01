@@ -141,6 +141,40 @@ class FoodSearchRepository {
     await db.delete('foods', where: 'id = ?', whereArgs: [foodId]);
   }
 
+  Future<int> deleteFoods(Iterable<int> foodIds) async {
+    final ids = foodIds.toList();
+    if (ids.isEmpty) return 0;
+    final db = await _source.database;
+    final marks = List.filled(ids.length, '?').join(',');
+    final where = 'id IN ($marks) OR parent_id IN ($marks)';
+    final rows = await db.query(
+      'foods',
+      columns: ['image_path'],
+      where: where,
+      whereArgs: [...ids, ...ids],
+    );
+    final removed = await db.delete(
+      'foods',
+      where: 'id IN ($marks)',
+      whereArgs: ids,
+    );
+    for (final row in rows) {
+      await FoodImages.delete(row['image_path'] as String?);
+    }
+    return removed;
+  }
+
+  Future<int> deleteAllFoods() async {
+    final db = await _source.database;
+    final rows = await db.query('foods', columns: ['image_path']);
+    await db.delete('foods', where: 'parent_id IS NOT NULL');
+    final removed = await db.delete('foods');
+    for (final row in rows) {
+      await FoodImages.delete(row['image_path'] as String?);
+    }
+    return removed;
+  }
+
   Future<Food> saveCustom(Food food) async {
     final db = await _source.database;
     final map = food.toMap()..remove('id');

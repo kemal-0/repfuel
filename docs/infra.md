@@ -4,7 +4,7 @@ The app runs only on the phone. It has no backend.
 
 ## Local storage
 
-SQLite database `calory_tracker.db`, schema version 9:
+SQLite database `calory_tracker.db`, schema version 10:
 
 | Tables | Holds |
 | --- | --- |
@@ -21,6 +21,7 @@ SQLite database `calory_tracker.db`, schema version 9:
 Other storage:
 
 - Food images are files in the app's documents directory.
+- The starter food list is a bundled asset, `assets/food_dbs/starter.json.gz`: gzipped JSON with one entry per food (name, category, basis, cuisine) and its variants (macros per 100, piece and cup weight, micronutrients, and `usda:<fdc_id>` or `estimate` as the source).
 - Settings are in SharedPreferences.
 - AI and Unsplash keys are in Android secure storage.
 
@@ -47,6 +48,7 @@ The app makes requests only for these features:
 | Unsplash | Picking food photos and checking the key, only with your own key |
 | GitHub | Checking for a newer release, once a day unless turned off, and when you tap Check now |
 | OpenFoodFacts | Product images for foods added before barcode scanning was removed |
+| GitHub (raw.githubusercontent.com) | Reading `food_dbs/index.json` when the food import screen opens, and downloading a listed food database you pick. The bundled starter list works offline |
 
 AI requests time out after 90 seconds and retry up to three times on connection errors and busy responses.
 

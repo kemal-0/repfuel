@@ -2,6 +2,7 @@ import 'package:custom_tracker/app/brand.dart';
 import 'package:custom_tracker/app/shell.dart';
 import 'package:custom_tracker/features/diary/data/day_goal.dart';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
+import 'package:custom_tracker/features/food_library/food_library_page.dart';
 import 'package:custom_tracker/features/setup/energy.dart';
 import 'package:custom_tracker/features/weight/data/weight_repository.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
@@ -50,9 +51,11 @@ class SetupPage extends StatefulWidget {
 
 class _SetupPageState extends State<SetupPage> {
   static final _settings = SettingsStore.instance;
-  static const _steps = 4;
+  static const _steps = 5;
   static const _bodyStep = 1;
   static const _goalsStep = 2;
+
+  var _importedFoods = 0;
 
   final _age = TextEditingController();
   final _height = TextEditingController();
@@ -546,6 +549,41 @@ class _SetupPageState extends State<SetupPage> {
     );
   }
 
+  Future<void> _openLibrary() async {
+    final added = await Navigator.of(context)
+        .push<int>(MaterialPageRoute(builder: (_) => const FoodLibraryPage()));
+    if (added != null && mounted) setState(() => _importedFoods += added);
+  }
+
+  Widget _foods(ThemeData theme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Starter foods', style: theme.textTheme.headlineMedium),
+      const SizedBox(height: 4),
+      Text('Optional', style: theme.textTheme.labelLarge),
+      const SizedBox(height: 12),
+      Text(
+        'Pick everyday foods and dishes from around the world to start '
+        'your food list. Numbers come from USDA FoodData Central where '
+        'available. You can import more later from My food database.',
+        style: theme.textTheme.bodyMedium,
+      ),
+      const SizedBox(height: 16),
+      FilledButton.tonalIcon(
+        onPressed: _openLibrary,
+        icon: const Icon(Icons.playlist_add),
+        label: const Text('Choose foods'),
+      ),
+      if (_importedFoods > 0) ...[
+        const SizedBox(height: 12),
+        Text(
+          '$_importedFoods ${_importedFoods == 1 ? 'food' : 'foods'} imported',
+          style: theme.textTheme.titleSmall,
+        ),
+      ],
+    ],
+  );
+
   Widget _ai(ThemeData theme) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -656,6 +694,7 @@ class _SetupPageState extends State<SetupPage> {
                     0 => _welcome(theme),
                     1 => _body(theme),
                     2 => _goals(theme),
+                    3 => _foods(theme),
                     _ => _ai(theme),
                   },
                 ),

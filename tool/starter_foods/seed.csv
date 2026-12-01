@@ -1,0 +1,1218 @@
+name,variant,category,basis,piece_g,cup_g,fdc_id,kcal,protein,carbs,fat,fiber,sugar,cuisine
+Apple,raw,fruit,g,182,125,171688,,,,,,,Global
+Apple,dried,fruit,g,,86,171691,,,,,,,Global
+Banana,raw,fruit,g,118,150,173944,,,,,,,Global
+Banana,dried,fruit,g,,,173945,,,,,,,Global
+Orange,,fruit,g,131,180,169097,,,,,,,Global
+Mandarin,,fruit,g,88,195,169105,,,,,,,Global
+Clementine,,fruit,g,74,,168195,,,,,,,Global
+Grapefruit,,fruit,g,246,230,173033,,,,,,,Global
+Pomelo,,fruit,g,,190,167754,,,,,,,Asian
+Lemon,,fruit,g,58,,167746,,,,,,,Global
+Lime,,fruit,g,67,,168155,,,,,,,Global
+Kumquat,,fruit,g,19,,168154,,,,,,,Asian
+Strawberries,,fruit,g,12,152,167762,,,,,,,Global
+Blueberries,raw,fruit,g,,148,171711,,,,,,,Global
+Blueberries,dried,fruit,g,,,168158,,,,,,,Global
+Raspberries,,fruit,g,,123,167755,,,,,,,Global
+Blackberries,,fruit,g,,144,173946,,,,,,,Global
+Cranberries,raw,fruit,g,,100,171722,,,,,,,Global
+Cranberries,dried,fruit,g,,120,171723,,,,,,,Global
+Blackcurrants,,fruit,g,,112,173963,,,,,,,European
+Mulberries,,fruit,g,,140,169913,,,,,,,Middle Eastern
+Goji berries,dried,fruit,g,,,173032,,,,,,,Chinese
+Grapes,,fruit,g,5,151,174683,,,,,,,Global
+Raisins,,fruit,g,,145,168165,,,,,,,Global
+Watermelon,,fruit,g,,152,167765,,,,,,,Global
+Cantaloupe,,fruit,g,,160,169092,,,,,,,Global
+Honeydew melon,,fruit,g,,170,169911,,,,,,,Global
+Pineapple,,fruit,g,,165,169124,,,,,,,Global
+Mango,raw,fruit,g,336,165,169910,,,,,,,Global
+Mango,dried,fruit,g,,,169091,,,,,,,Global
+Papaya,,fruit,g,300,145,169926,,,,,,,Tropical
+Peach,,fruit,g,150,154,169928,,,,,,,Global
+Peach,dried,fruit,g,,160,169934,,,,,,,Global
+Nectarine,,fruit,g,142,143,169914,,,,,,,Global
+Plum,,fruit,g,66,165,169949,,,,,,,Global
+Prunes,dried,fruit,g,10,160,168162,,,,,,,Global
+Apricot,raw,fruit,g,35,155,171697,,,,,,,Global
+Apricot,dried,fruit,g,8,130,173941,,,,,,,Middle Eastern
+Cherries,sweet,fruit,g,8,138,171719,,,,,,,Global
+Cherries,sour,fruit,g,5,155,173954,,,,,,,European
+Pear,raw,fruit,g,178,140,169118,,,,,,,Global
+Pear,dried,fruit,g,,,169121,,,,,,,Global
+Asian pear,,fruit,g,275,,168177,,,,,,,East Asian
+Quince,,fruit,g,92,,168163,,,,,,,Middle Eastern
+Kiwi,,fruit,g,69,180,168153,,,,,,,Global
+Pomegranate,,fruit,g,282,174,169134,,,,,,,Middle Eastern
+Figs,raw,fruit,g,50,150,173021,,,,,,,Mediterranean
+Figs,dried,fruit,g,19,149,174665,,,,,,,Mediterranean
+Dates,medjool,fruit,g,24,147,168191,,,,,,,Middle Eastern
+Dates,deglet noor,fruit,g,7,147,171726,,,,,,,Middle Eastern
+Avocado,,fruit,g,201,150,171705,,,,,,,Global
+Coconut,raw,fruit,g,,80,170169,,,,,,,Tropical
+Passion fruit,,fruit,g,18,,169108,,,,,,,Tropical
+Guava,,fruit,g,55,165,173044,,,,,,,Tropical
+Lychee,raw,fruit,g,10,190,169086,,,,,,,Asian
+Lychee,dried,fruit,g,,,169087,,,,,,,Chinese
+Longan,raw,fruit,g,3,,169089,,,,,,,Asian
+Longan,dried,fruit,g,,,169907,,,,,,,Chinese
+Rambutan,,fruit,g,12,,,68,0.9,16.5,0.2,0.9,13,Southeast Asian
+Mangosteen,,fruit,g,80,,,73,0.4,18,0.6,1.8,16,Southeast Asian
+Dragon fruit,,fruit,g,350,,,60,1.2,13,0.4,3,8,Southeast Asian
+Durian,,fruit,g,,243,168192,,,,,,,Southeast Asian
+Jackfruit,,fruit,g,,165,174687,,,,,,,South Asian
+Persimmon,raw,fruit,g,168,,169941,,,,,,,East Asian
+Persimmon,dried,fruit,g,34,,169942,,,,,,,East Asian
+Tamarind,,fruit,g,,120,167763,,,,,,,South Asian
+Starfruit,,fruit,g,91,108,171715,,,,,,,Southeast Asian
+Soursop,,fruit,g,,225,167761,,,,,,,Tropical
+Cherimoya,,fruit,g,235,,173953,,,,,,,Latin American
+Sapodilla,,fruit,g,170,,167759,,,,,,,Tropical
+Mamey sapote,,fruit,g,,,167760,,,,,,,Latin American
+Breadfruit,,fruit,g,,220,171714,,,,,,,Caribbean
+Plantain,raw,fruit,g,179,148,169130,,,,,,,Caribbean
+Plantain,baked,fruit,g,,154,169131,,,,,,,Caribbean
+Plantain,fried,fruit,g,,,168200,,,,,,,West African
+Jujube,raw,fruit,g,7,,168151,,,,,,,Chinese
+Jujube,dried,fruit,g,,,168152,,,,,,,Chinese
+Loquat,,fruit,g,10,,169908,,,,,,,East Asian
+Feijoa,,fruit,g,40,,168176,,,,,,,Latin American
+Prickly pear,,fruit,g,103,149,167750,,,,,,,Mexican
+Acerola,,fruit,g,5,98,171686,,,,,,,Latin American
+Custard apple,,fruit,g,,,171725,,,,,,,Tropical
+Ground cherries,,fruit,g,,140,173043,,,,,,,Latin American
+Rhubarb,,fruit,g,51,122,167758,,,,,,,European
+Potato,raw,vegetable,g,213,150,170027,,,,,,,Global
+Potato,boiled,vegetable,g,,156,170440,,,,,,,Global
+Potato,baked,vegetable,g,173,,170093,,,,,,,Global
+Sweet potato,raw,vegetable,g,130,133,168482,,,,,,,Global
+Sweet potato,baked,vegetable,g,114,200,168483,,,,,,,Global
+Sweet potato,boiled,vegetable,g,,200,168484,,,,,,,Global
+Cassava,raw,vegetable,g,,206,169985,,,,,,,African
+Cassava,boiled,vegetable,g,,,,160,1.4,38,0.3,1.8,1.7,African
+Yam,raw,vegetable,g,,150,170071,,,,,,,West African
+Yam,boiled,vegetable,g,,136,170072,,,,,,,West African
+Taro,raw,vegetable,g,,104,169308,,,,,,,Asian
+Taro,cooked,vegetable,g,,132,168486,,,,,,,Asian
+Yautia,,vegetable,g,,,169401,,,,,,,Caribbean
+Jicama,,vegetable,g,120,130,170073,,,,,,,Mexican
+Carrot,raw,vegetable,g,61,128,170393,,,,,,,Global
+Carrot,boiled,vegetable,g,,156,170394,,,,,,,Global
+Onion,,vegetable,g,110,160,170000,,,,,,,Global
+Spring onion,,vegetable,g,15,100,170005,,,,,,,Global
+Shallot,,vegetable,g,25,,170499,,,,,,,Global
+Leek,,vegetable,g,89,89,169246,,,,,,,European
+Garlic,,vegetable,g,3,136,169230,,,,,,,Global
+Ginger,,vegetable,g,,96,169231,,,,,,,Asian
+Tomato,,vegetable,g,123,180,170457,,,,,,,Global
+Sun-dried tomatoes,,vegetable,g,,54,168567,,,,,,,Mediterranean
+Tomatillo,,vegetable,g,34,,168566,,,,,,,Mexican
+Cucumber,,vegetable,g,300,104,168409,,,,,,,Global
+Zucchini,,vegetable,g,196,124,169291,,,,,,,Global
+Eggplant,raw,vegetable,g,458,82,169228,,,,,,,Global
+Eggplant,boiled,vegetable,g,,99,169229,,,,,,,Global
+Red bell pepper,,vegetable,g,119,149,170108,,,,,,,Global
+Green bell pepper,,vegetable,g,119,149,170427,,,,,,,Global
+Red chili pepper,,vegetable,g,45,,170106,,,,,,,Global
+Green chili pepper,,vegetable,g,45,,170497,,,,,,,South Asian
+Jalapeno,,vegetable,g,14,90,168576,,,,,,,Mexican
+Broccoli,raw,vegetable,g,148,91,170379,,,,,,,Global
+Broccoli,boiled,vegetable,g,,156,169967,,,,,,,Global
+Cauliflower,raw,vegetable,g,,107,169986,,,,,,,Global
+Cauliflower,boiled,vegetable,g,,124,170397,,,,,,,Global
+Cabbage,,vegetable,g,,70,169975,,,,,,,Global
+Red cabbage,,vegetable,g,,89,169977,,,,,,,Global
+Napa cabbage,,vegetable,g,,76,169979,,,,,,,East Asian
+Bok choy,,vegetable,g,,70,170390,,,,,,,Chinese
+Chinese broccoli,,vegetable,g,,,169404,,,,,,,Chinese
+Brussels sprouts,,vegetable,g,,88,170383,,,,,,,European
+Kale,,vegetable,g,,67,168421,,,,,,,Global
+Spinach,raw,vegetable,g,,30,168462,,,,,,,Global
+Spinach,boiled,vegetable,g,,180,168463,,,,,,,Global
+Romaine lettuce,,vegetable,g,,47,169247,,,,,,,Global
+Iceberg lettuce,,vegetable,g,,72,169248,,,,,,,Global
+Arugula,,vegetable,g,,20,169387,,,,,,,Mediterranean
+Watercress,,vegetable,g,,34,170068,,,,,,,Global
+Swiss chard,,vegetable,g,,36,169991,,,,,,,Mediterranean
+Collard greens,,vegetable,g,,36,170406,,,,,,,American
+Mustard greens,,vegetable,g,,56,169256,,,,,,,South Asian
+Radicchio,,vegetable,g,,40,168564,,,,,,,Italian
+Celery,,vegetable,g,40,101,169988,,,,,,,Global
+Fennel,,vegetable,g,234,87,169385,,,,,,,Mediterranean
+Asparagus,raw,vegetable,g,16,134,168389,,,,,,,Global
+Asparagus,boiled,vegetable,g,,180,168390,,,,,,,Global
+Green beans,raw,vegetable,g,,110,169961,,,,,,,Global
+Green beans,boiled,vegetable,g,,125,169141,,,,,,,Global
+Green peas,raw,vegetable,g,,145,170419,,,,,,,Global
+Green peas,boiled,vegetable,g,,160,170420,,,,,,,Global
+Snow peas,,vegetable,g,,98,170010,,,,,,,Chinese
+Sweet corn,raw,vegetable,g,90,154,169998,,,,,,,Global
+Sweet corn,boiled,vegetable,g,90,164,169999,,,,,,,Global
+Okra,raw,vegetable,g,12,100,169260,,,,,,,African
+Okra,boiled,vegetable,g,,160,169261,,,,,,,African
+Beetroot,raw,vegetable,g,82,136,169145,,,,,,,Global
+Beetroot,boiled,vegetable,g,,170,169146,,,,,,,Global
+Radish,,vegetable,g,4,116,169276,,,,,,,Global
+Daikon,,vegetable,g,,116,168451,,,,,,,Japanese
+Turnip,,vegetable,g,122,130,170465,,,,,,,Global
+Rutabaga,,vegetable,g,,140,168454,,,,,,,European
+Parsnip,,vegetable,g,133,133,170417,,,,,,,European
+Pumpkin,,vegetable,g,,116,168448,,,,,,,Global
+Butternut squash,raw,vegetable,g,,140,169295,,,,,,,Global
+Butternut squash,baked,vegetable,g,,205,169296,,,,,,,Global
+Acorn squash,,vegetable,g,,140,168472,,,,,,,Global
+Spaghetti squash,,vegetable,g,,101,169298,,,,,,,Global
+Chayote,,vegetable,g,203,132,170402,,,,,,,Latin American
+Bitter gourd,,vegetable,g,,94,168393,,,,,,,Asian
+Bottle gourd,,vegetable,g,,116,169232,,,,,,,South Asian
+Lotus root,,vegetable,g,,,169250,,,,,,,Chinese
+Bamboo shoots,,vegetable,g,,151,169210,,,,,,,Asian
+Water chestnuts,,vegetable,g,,,170066,,,,,,,Chinese
+Drumstick pods,,vegetable,g,,,170483,,,,,,,South Asian
+Moringa leaves,,vegetable,g,,21,168416,,,,,,,South Asian
+Nopales,,vegetable,g,,86,168571,,,,,,,Mexican
+Artichoke,,vegetable,g,128,,169205,,,,,,,Mediterranean
+Hearts of palm,,vegetable,g,,146,167714,,,,,,,Latin American
+Button mushrooms,raw,vegetable,g,18,70,169251,,,,,,,Global
+Button mushrooms,boiled,vegetable,g,,156,169252,,,,,,,Global
+Cremini mushrooms,,vegetable,g,,70,168434,,,,,,,Global
+Portobello mushroom,raw,vegetable,g,84,,169255,,,,,,,Global
+Portobello mushroom,grilled,vegetable,g,,121,169243,,,,,,,Global
+Shiitake mushrooms,raw,vegetable,g,19,70,169242,,,,,,,East Asian
+Shiitake mushrooms,dried,vegetable,g,3,,168436,,,,,,,East Asian
+Oyster mushrooms,,vegetable,g,,86,168580,,,,,,,Asian
+Enoki mushrooms,,vegetable,g,,65,169382,,,,,,,East Asian
+Wood ear mushrooms,,vegetable,g,,,169237,,,,,,,Chinese
+Parsley,,vegetable,g,4,60,170416,,,,,,,Global
+Cilantro,,vegetable,g,,16,169997,,,,,,,Global
+Dill,,vegetable,g,1,,172233,,,,,,,European
+Basil,,vegetable,g,,24,172232,,,,,,,Italian
+Mint,,vegetable,g,,,,44,3.3,7,0.7,6.8,0,Middle Eastern
+Chives,,vegetable,g,3,,169994,,,,,,,Global
+Thyme,,vegetable,g,,,173470,,,,,,,European
+Lemongrass,,vegetable,g,,67,168573,,,,,,,Southeast Asian
+Fenugreek leaves,,vegetable,g,,,,49,4.4,6,0.9,4,0,South Asian
+Grape leaves,,vegetable,g,,,168575,,,,,,,Middle Eastern
+Molokhia,,vegetable,g,,,168419,,,,,,,Middle Eastern
+Amaranth leaves,,vegetable,g,,28,168385,,,,,,,African
+Bean sprouts,,vegetable,g,,104,169957,,,,,,,Asian
+Alfalfa sprouts,,vegetable,g,,33,168384,,,,,,,Global
+Nori,,vegetable,g,,,168458,,,,,,,Japanese
+Wakame,,vegetable,g,,,170496,,,,,,,Japanese
+Sauerkraut,,vegetable,g,,142,169279,,,,,,,German
+Kimchi,,vegetable,g,,150,,18,1.1,2.4,0.5,1.6,1.1,Korean
+Pickled cucumbers,,vegetable,g,65,,168558,,,,,,,Global
+Pickled turnips,,vegetable,g,,,,20,0.5,4,0.1,1.5,2,Middle Eastern
+Green olives,,vegetable,g,4,134,169096,,,,,,,Mediterranean
+Black olives,,vegetable,g,4,134,169094,,,,,,,Mediterranean
+White rice,raw,grain,g,,190,169756,,,,,,,Global
+White rice,cooked,grain,g,,160,169757,,,,,,,Global
+Brown rice,raw,grain,g,,185,169703,,,,,,,Global
+Brown rice,cooked,grain,g,,160,169704,,,,,,,Global
+Basmati rice,raw,grain,g,,190,168877,,,,,,,South Asian
+Basmati rice,cooked,grain,g,,160,168878,,,,,,,South Asian
+Jasmine rice,raw,grain,g,,190,168877,,,,,,,Southeast Asian
+Jasmine rice,cooked,grain,g,,160,168878,,,,,,,Southeast Asian
+Sushi rice,raw,grain,g,,200,168931,,,,,,,Japanese
+Sushi rice,cooked,grain,g,,170,168932,,,,,,,Japanese
+Glutinous rice,raw,grain,g,,200,168883,,,,,,,Southeast Asian
+Glutinous rice,cooked,grain,g,,170,169711,,,,,,,Southeast Asian
+Wild rice,raw,grain,g,,160,169726,,,,,,,Global
+Wild rice,cooked,grain,g,,165,168897,,,,,,,Global
+Rice noodles,dry,grain,g,,,169742,,,,,,,Southeast Asian
+Rice noodles,cooked,grain,g,,175,168914,,,,,,,Southeast Asian
+Glass noodles,dry,grain,g,,,174258,,,,,,,East Asian
+Glass noodles,cooked,grain,g,,,,82,0.1,20,0.1,0.5,0,East Asian
+Spaghetti,dry,grain,g,,,169736,,,,,,,Italian
+Spaghetti,cooked,grain,g,,140,169737,,,,,,,Italian
+Penne,dry,grain,g,,100,169736,,,,,,,Italian
+Penne,cooked,grain,g,,120,169737,,,,,,,Italian
+Macaroni,dry,grain,g,,110,169736,,,,,,,Italian
+Macaroni,cooked,grain,g,,130,169737,,,,,,,Italian
+Whole wheat pasta,dry,grain,g,,,169738,,,,,,,Global
+Whole wheat pasta,cooked,grain,g,,140,168910,,,,,,,Global
+Fresh pasta,,grain,g,,,169727,,,,,,,Italian
+Gluten-free pasta,dry,grain,g,,,168899,,,,,,,Global
+Gluten-free pasta,cooked,grain,g,,,168900,,,,,,,Global
+Egg noodles,dry,grain,g,,,169731,,,,,,,Global
+Egg noodles,cooked,grain,g,,160,169732,,,,,,,Global
+Soba noodles,dry,grain,g,,,168906,,,,,,,Japanese
+Soba noodles,cooked,grain,g,,,168907,,,,,,,Japanese
+Udon noodles,dry,grain,g,,,,335,10,70,1.2,2.5,1,Japanese
+Udon noodles,cooked,grain,g,,,,105,2.6,21.6,0.3,1.2,0.3,Japanese
+Instant ramen noodles,,grain,g,,,,445,9.5,62,18,2.5,2,East Asian
+Vermicelli,dry,grain,g,,,,355,10.5,74,1.2,3.2,2,South Asian
+Orzo,dry,grain,g,,,169736,,,,,,,Mediterranean
+Orzo,cooked,grain,g,,,169737,,,,,,,Mediterranean
+Oats,dry,grain,g,,85,173904,,,,,,,Global
+Oats,cooked,grain,g,,240,173905,,,,,,,Global
+Oat bran,,grain,g,,95,168872,,,,,,,Global
+Bulgur,dry,grain,g,,145,170688,,,,,,,Middle Eastern
+Bulgur,cooked,grain,g,,180,170287,,,,,,,Middle Eastern
+Couscous,dry,grain,g,,175,169699,,,,,,,North African
+Couscous,cooked,grain,g,,160,169700,,,,,,,North African
+Quinoa,raw,grain,g,,170,168874,,,,,,,Latin American
+Quinoa,cooked,grain,g,,185,168917,,,,,,,Latin American
+Millet,raw,grain,g,,190,169702,,,,,,,Global
+Millet,cooked,grain,g,,175,168871,,,,,,,Global
+Pearl barley,raw,grain,g,,200,170284,,,,,,,Global
+Pearl barley,cooked,grain,g,,170,170285,,,,,,,Global
+Buckwheat groats,dry,grain,g,,165,170685,,,,,,,Eastern European
+Buckwheat groats,cooked,grain,g,,170,170686,,,,,,,Eastern European
+Freekeh,dry,grain,g,,,,340,12.5,66,2.5,12,1,Middle Eastern
+Freekeh,cooked,grain,g,,,,125,4.7,24,1,4.5,0.5,Middle Eastern
+Semolina,,grain,g,,165,168933,,,,,,,Global
+Corn grits,dry,grain,g,,160,171654,,,,,,,American
+Corn grits,cooked,grain,g,,245,171655,,,,,,,American
+Cornmeal,,grain,g,,150,169697,,,,,,,Global
+Wheat bran,,grain,g,,60,169722,,,,,,,Global
+Wheat germ,,grain,g,,115,168892,,,,,,,Global
+All-purpose flour,,grain,g,,130,168894,,,,,,,Global
+Whole wheat flour,,grain,g,,135,168893,,,,,,,Global
+Rye flour,,grain,g,,110,168886,,,,,,,Global
+Rice flour,,grain,g,,150,169714,,,,,,,Asian
+Oat flour,,grain,g,,100,169741,,,,,,,Global
+Masa harina,,grain,g,,115,169696,,,,,,,Mexican
+Corn flakes,,grain,g,,30,174648,,,,,,,Global
+Cheerios,,grain,g,,30,173884,,,,,,,Global
+Muesli,,grain,g,,100,169076,,,,,,,European
+Granola,,grain,g,,100,171646,,,,,,,Global
+Shredded wheat,,grain,g,,45,172987,,,,,,,Global
+Puffed rice cereal,,grain,g,,15,173912,,,,,,,Global
+Bran flakes,,grain,g,,40,173888,,,,,,,Global
+Wheat biscuit cereal,,grain,g,,20,169040,,,,,,,British
+White bread,,bread,g,28,,174924,,,,,,,Global
+Whole wheat bread,,bread,g,28,,172688,,,,,,,Global
+Multigrain bread,,bread,g,32,,168013,,,,,,,Global
+Rye bread,,bread,g,32,,172684,,,,,,,European
+Pumpernickel bread,,bread,g,32,,168126,,,,,,,German
+Sourdough bread,,bread,g,32,,172675,,,,,,,Global
+Baguette,,bread,g,25,,172675,,,,,,,French
+Ciabatta,,bread,g,40,,,265,9,52,2.2,2.3,2,Italian
+Focaccia,,bread,g,60,,167945,,,,,,,Italian
+Brioche,,bread,g,40,,,355,8.5,48,14,1.8,10,French
+Challah,,bread,g,40,,172673,,,,,,,Jewish
+Potato bread,,bread,g,30,,167943,,,,,,,Global
+Raisin bread,,bread,g,30,,172680,,,,,,,Global
+Oat bread,,bread,g,30,,172678,,,,,,,Global
+Sprouted grain bread,,bread,g,34,,171850,,,,,,,Global
+Gluten-free bread,,bread,g,30,,174100,,,,,,,Global
+Soda bread,,bread,g,50,,174912,,,,,,,Irish
+Banana bread,,bread,g,60,,174906,,,,,,,Global
+Cornbread,,bread,g,60,,,270,6,36,11,2,6,American
+Pizza dough,,bread,g,,,,268,8,52,3,2.4,2,Italian
+Pita,,bread,g,60,,174915,,,,,,,Middle Eastern
+Whole wheat pita,,bread,g,64,,174916,,,,,,,Middle Eastern
+Lavash,,bread,g,60,,,275,9,56,1.2,2.5,1.5,Armenian
+Saj bread,,bread,g,70,,,275,9,56,1,2.5,1.5,Middle Eastern
+Naan,,bread,g,90,,171845,,,,,,,Indian
+Chapati,,bread,g,40,,171844,,,,,,,Indian
+Whole wheat roti,,bread,g,40,,174075,,,,,,,Indian
+Paratha,,bread,g,80,,174076,,,,,,,Indian
+Kulcha,,bread,g,70,,,290,8,50,6,2,3,Indian
+Roti canai,,bread,g,80,,,330,7.5,45,13,1.8,2,Malaysian
+Flour tortilla,,bread,g,45,,173242,,,,,,,Mexican
+Corn tortilla,,bread,g,26,,173241,,,,,,,Mexican
+Whole wheat tortilla,,bread,g,45,,174081,,,,,,,Mexican
+Taco shell,,bread,g,13,,172800,,,,,,,Mexican
+Tostada,,bread,g,12,,167525,,,,,,,Mexican
+Arepa,,bread,g,100,,,205,4,36,5,2.5,0.5,Latin American
+Bolillo,,bread,g,70,,174078,,,,,,,Mexican
+Pan dulce,,bread,g,60,,167935,,,,,,,Mexican
+Pao de queijo,,bread,g,25,,,324,7,38,16,0.8,1,Brazilian
+Bagel,,bread,g,105,,174899,,,,,,,American
+Croissant,,bread,g,57,,174987,,,,,,,French
+Pain au chocolat,,bread,g,70,,,420,8,45,23,2.5,14,French
+Danish pastry,,bread,g,65,,172754,,,,,,,Danish
+English muffin,,bread,g,57,,174994,,,,,,,British
+Crumpet,,bread,g,45,,,185,6,38,1,1.8,2,British
+Scone,,bread,g,70,,,363,7,50,15,1.8,9,British
+Hamburger bun,,bread,g,50,,172796,,,,,,,American
+Hot dog bun,,bread,g,45,,172796,,,,,,,American
+Dinner roll,,bread,g,28,,172793,,,,,,,Global
+Breadsticks,,bread,g,10,,174929,,,,,,,Italian
+Pretzel,,bread,g,60,,169064,,,,,,,German
+Matzo,,bread,g,28,,172740,,,,,,,Jewish
+Crispbread,,bread,g,10,,172739,,,,,,,Scandinavian
+Melba toast,,bread,g,5,,172822,,,,,,,Global
+Phyllo dough,,bread,g,,,172791,,,,,,,Mediterranean
+Puff pastry,,bread,g,,,172790,,,,,,,French
+Simit,,bread,g,110,,,300,9.5,52,6,2.5,4,Turkish
+Pogaca,,bread,g,80,,,327,8,40,15,1.8,2,Turkish
+Pide,,bread,g,150,,,270,9,53,2.5,2.5,1.5,Turkish
+Bazlama,,bread,g,100,,,254,8,50,2.5,2.5,1,Turkish
+Yufka,,bread,g,60,,,286,9,58,2,2.5,1,Turkish
+Barbari bread,,bread,g,150,,,270,9,53,2.5,2.5,1,Iranian
+Sangak,,bread,g,150,,,269,9.5,55,1.2,3,1,Iranian
+Injera,,bread,g,90,,,118,3.9,24,0.7,1.5,0.5,Ethiopian
+Mantou,,bread,g,80,,,226,7,47,1.1,1.5,3,Chinese
+Pandesal,,bread,g,40,,,321,9,60,5,2,8,Filipino
+Brown lentils,dry,legume,g,,200,172420,,,,,,,Global
+Brown lentils,boiled,legume,g,,198,172421,,,,,,,Global
+Red lentils,dry,legume,g,,200,174284,,,,,,,Indian
+Red lentils,boiled,legume,g,,198,172421,,,,,,,Indian
+Chickpeas,dry,legume,g,,200,173756,,,,,,,Middle Eastern
+Chickpeas,boiled,legume,g,,164,173757,,,,,,,Middle Eastern
+Chickpeas,canned,legume,g,,170,173800,,,,,,,Middle Eastern
+Black beans,dry,legume,g,,190,173734,,,,,,,Latin American
+Black beans,boiled,legume,g,,172,173735,,,,,,,Latin American
+Black beans,canned,legume,g,,180,175188,,,,,,,Latin American
+Kidney beans,dry,legume,g,,190,175193,,,,,,,Global
+Kidney beans,boiled,legume,g,,177,173740,,,,,,,Global
+Kidney beans,canned,legume,g,,180,174285,,,,,,,Global
+Pinto beans,dry,legume,g,,190,175199,,,,,,,Mexican
+Pinto beans,boiled,legume,g,,171,175200,,,,,,,Mexican
+Pinto beans,canned,legume,g,,180,174286,,,,,,,Mexican
+White beans,dry,legume,g,,190,175202,,,,,,,Global
+White beans,boiled,legume,g,,179,175203,,,,,,,Global
+White beans,canned,legume,g,,180,175204,,,,,,,Global
+Black-eyed peas,dry,legume,g,,185,173758,,,,,,,West African
+Black-eyed peas,boiled,legume,g,,170,173759,,,,,,,West African
+Mung beans,dry,legume,g,,200,174256,,,,,,,Asian
+Mung beans,boiled,legume,g,,202,174257,,,,,,,Asian
+Fava beans,dry,legume,g,,170,175205,,,,,,,Middle Eastern
+Fava beans,boiled,legume,g,,170,173753,,,,,,,Middle Eastern
+Split peas,dry,legume,g,,200,172428,,,,,,,Global
+Split peas,boiled,legume,g,,196,172429,,,,,,,Global
+Edamame,,legume,g,,150,168411,,,,,,,Japanese
+Tofu,firm,legume,g,,,172448,,,,,,,East Asian
+Silken tofu,,legume,g,,,172461,,,,,,,East Asian
+Fried tofu,,legume,g,,,172451,,,,,,,East Asian
+Tempeh,,legume,g,,,174272,,,,,,,Indonesian
+Natto,,legume,g,,,172443,,,,,,,Japanese
+Baked beans,,legume,g,,,175182,,,,,,,British
+Refried beans,,legume,g,,,172438,,,,,,,Mexican
+Lupini beans,,legume,g,,,172424,,,,,,,Mediterranean
+Chickpea flour,,legume,g,,90,174288,,,,,,,South Asian
+Seitan,,legume,g,,,,146,25,7,2,0.5,0,East Asian
+Almonds,raw,nuts,g,,150,170567,,,,,,,Global
+Almonds,roasted,nuts,g,,150,170158,,,,,,,Global
+Walnuts,,nuts,g,,105,170187,,,,,,,Global
+Cashews,raw,nuts,g,,137,170162,,,,,,,Global
+Cashews,roasted,nuts,g,,137,170571,,,,,,,Global
+Hazelnuts,raw,nuts,g,,142,170581,,,,,,,Global
+Hazelnuts,roasted,nuts,g,,142,170583,,,,,,,Global
+Pistachios,raw,nuts,g,,130,170184,,,,,,,Middle Eastern
+Pistachios,roasted,nuts,g,,130,170185,,,,,,,Middle Eastern
+Pecans,,nuts,g,,105,170182,,,,,,,American
+Brazil nuts,,nuts,g,,140,170569,,,,,,,Latin American
+Macadamia nuts,,nuts,g,,140,170178,,,,,,,Global
+Pine nuts,,nuts,g,,140,170591,,,,,,,Mediterranean
+Peanuts,raw,nuts,g,,155,172430,,,,,,,Global
+Peanuts,roasted,nuts,g,,155,173806,,,,,,,Global
+Chestnuts,roasted,nuts,g,,,170190,,,,,,,Global
+Desiccated coconut,,nuts,g,,90,170170,,,,,,,Global
+Mixed nuts,,nuts,g,,140,170585,,,,,,,Global
+Sunflower seeds,raw,nuts,g,,145,170562,,,,,,,Global
+Sunflower seeds,roasted,nuts,g,,145,170563,,,,,,,Global
+Pumpkin seeds,raw,nuts,g,,135,170556,,,,,,,Global
+Pumpkin seeds,roasted,nuts,g,,135,170557,,,,,,,Global
+Sesame seeds,raw,nuts,g,,155,170150,,,,,,,Global
+Sesame seeds,toasted,nuts,g,,155,170151,,,,,,,Global
+Chia seeds,,nuts,g,,170,170554,,,,,,,Global
+Flaxseed,,nuts,g,,170,169414,,,,,,,Global
+Hemp seeds,,nuts,g,,160,170148,,,,,,,Global
+Watermelon seeds,,nuts,g,,,169407,,,,,,,Global
+Poppy seeds,,nuts,g,,,,525,18,28,42,19.5,2.9,Global
+Peanut butter,smooth,nuts,g,,,174294,,,,,,,American
+Peanut butter,crunchy,nuts,g,,,174265,,,,,,,American
+Almond butter,,nuts,g,,,168588,,,,,,,Global
+Cashew butter,,nuts,g,,,170163,,,,,,,Global
+Sunflower seed butter,,nuts,g,,,170155,,,,,,,Global
+Tahini,,nuts,g,,,170189,,,,,,,Middle Eastern
+Coconut flour,,nuts,g,,,,443,20,60,14,39,9,Global
+Almond flour,,nuts,g,,100,,600,21,21,50,10,4,Global
+Milk,whole,dairy,ml,,,171265,,,,,,,Global
+Milk,2%,dairy,ml,,,171267,,,,,,,Global
+Milk,1%,dairy,ml,,,173441,,,,,,,Global
+Milk,skim,dairy,ml,,,173432,,,,,,,Global
+Goat milk,,dairy,ml,,,171278,,,,,,,Global
+Buttermilk,,dairy,ml,,,170874,,,,,,,Global
+Evaporated milk,,dairy,ml,,,171276,,,,,,,Global
+Condensed milk,sweetened,dairy,g,,,171275,,,,,,,Global
+Milk powder,whole,dairy,g,,,170876,,,,,,,Global
+Half and half,,dairy,ml,,,171255,,,,,,,Global
+Light cream,,dairy,ml,,,170857,,,,,,,Global
+Heavy cream,,dairy,ml,,,170859,,,,,,,Global
+Sour cream,,dairy,g,,230,171257,,,,,,,Global
+Kefir,,dairy,ml,,,170904,,,,,,,Global
+Drinkable yogurt,,dairy,ml,,,,60,3,9,1.5,0,8.5,Global
+Sweet lassi,,dairy,ml,,,,90,3,14,2.5,0,13,Indian
+Yogurt,whole,dairy,g,,245,171284,,,,,,,Global
+Yogurt,low fat,dairy,g,,245,170886,,,,,,,Global
+Yogurt,skim,dairy,g,,245,170887,,,,,,,Global
+Fruit yogurt,,dairy,g,,245,171285,,,,,,,Global
+Greek yogurt,whole,dairy,g,,245,171304,,,,,,,Greek
+Greek yogurt,2%,dairy,g,,245,170903,,,,,,,Greek
+Greek yogurt,nonfat,dairy,g,,245,170894,,,,,,,Greek
+Strained yogurt,,dairy,g,,245,,100,7,4,6,0,4,Turkish
+Skyr,,dairy,g,,245,,63,11,4,0.2,0,4,Icelandic
+Quark,,dairy,g,,,,70,12,4,0.2,0,4,German
+Labneh,,dairy,g,,,,180,7,4,15,0,4,Middle Eastern
+Cottage cheese,creamed,dairy,g,,225,172179,,,,,,,Global
+Cottage cheese,2%,dairy,g,,225,172182,,,,,,,Global
+Cottage cheese,1%,dairy,g,,225,173417,,,,,,,Global
+Cottage cheese,nonfat,dairy,g,,225,172181,,,,,,,Global
+Ricotta,whole milk,dairy,g,,246,170851,,,,,,,Italian
+Ricotta,part skim,dairy,g,,246,171248,,,,,,,Italian
+Cream cheese,regular,dairy,g,14,232,173418,,,,,,,Global
+Cream cheese,light,dairy,g,14,232,169079,,,,,,,Global
+Mascarpone,,dairy,g,,,,429,4.6,4.8,44,0,0,Italian
+Mozzarella,,dairy,g,,112,170845,,,,,,,Italian
+Mozzarella,part skim,dairy,g,28,112,170847,,,,,,,Italian
+Parmesan,,dairy,g,,100,170848,,,,,,,Italian
+Pecorino,,dairy,g,,,,387,28,0.5,30,0,0,Italian
+Cheddar,,dairy,g,28,113,173414,,,,,,,Global
+Feta,,dairy,g,,150,173420,,,,,,,Greek
+Turkish white cheese,,dairy,g,,150,,260,15,1.5,21,0,0,Turkish
+Kasar cheese,,dairy,g,,,,360,25,2,28,0,0,Turkish
+Halloumi,,dairy,g,,,,321,21,2.6,25,0,0,Cypriot
+Paneer,,dairy,g,,,,296,18,3.6,23,0,0,Indian
+Swiss cheese,,dairy,g,28,,171251,,,,,,,Global
+Gouda,,dairy,g,28,,171241,,,,,,,Dutch
+Edam,,dairy,g,28,,173419,,,,,,,Dutch
+Gruyere,,dairy,g,,,171242,,,,,,,Swiss
+Brie,,dairy,g,,,172177,,,,,,,French
+Camembert,,dairy,g,,,172178,,,,,,,French
+Blue cheese,,dairy,g,,,172175,,,,,,,Global
+Roquefort,,dairy,g,,,171250,,,,,,,French
+Provolone,,dairy,g,28,,170850,,,,,,,Italian
+Manchego,,dairy,g,,,,400,25,0.5,33,0,0,Spanish
+Goat cheese,soft,dairy,g,,,173435,,,,,,,Global
+Goat cheese,semi-soft,dairy,g,,,173433,,,,,,,Global
+Queso fresco,,dairy,g,,,172223,,,,,,,Mexican
+Cotija,,dairy,g,,,170898,,,,,,,Mexican
+Processed cheese slices,,dairy,g,21,,170853,,,,,,,Global
+Egg,raw,egg,g,50,,171287,,,,,,,Global
+Egg,boiled,egg,g,50,,173424,,,,,,,Global
+Egg,fried,egg,g,46,,173423,,,,,,,Global
+Egg,scrambled,egg,g,,220,172187,,,,,,,Global
+Egg,poached,egg,g,50,,172186,,,,,,,Global
+Egg,omelet,egg,g,61,,172185,,,,,,,Global
+Egg white,,egg,g,33,,172183,,,,,,,Global
+Egg yolk,,egg,g,17,,172184,,,,,,,Global
+Quail egg,,egg,g,9,,172191,,,,,,,Global
+Duck egg,,egg,g,70,,172189,,,,,,,Global
+Ground beef,"10% fat, raw",meat,g,,,174030,,,,,,,Global
+Ground beef,"15% fat, raw",meat,g,,,171796,,,,,,,Global
+Ground beef,"20% fat, raw",meat,g,,,174036,,,,,,,Global
+Ground beef,"15% fat, broiled",meat,g,,,174032,,,,,,,Global
+Ground beef,"20% fat, broiled",meat,g,,,171797,,,,,,,Global
+Sirloin steak,raw,meat,g,,,168726,,,,,,,Global
+Sirloin steak,grilled,meat,g,,,168727,,,,,,,Global
+Ribeye steak,raw,meat,g,,,168612,,,,,,,Global
+Ribeye steak,grilled,meat,g,,,169436,,,,,,,Global
+Beef tenderloin,raw,meat,g,,,171748,,,,,,,Global
+Beef tenderloin,grilled,meat,g,,,170237,,,,,,,Global
+Beef top round,raw,meat,g,,,168712,,,,,,,Global
+Beef top round,broiled,meat,g,,,168710,,,,,,,Global
+Flank steak,raw,meat,g,,,168609,,,,,,,Global
+Flank steak,broiled,meat,g,,,168611,,,,,,,Global
+Beef brisket,raw,meat,g,,,168666,,,,,,,Global
+Beef brisket,braised,meat,g,,,169432,,,,,,,Global
+Chuck roast,raw,meat,g,,,168668,,,,,,,Global
+Chuck roast,braised,meat,g,,,168669,,,,,,,Global
+Corned beef,,meat,g,,,170200,,,,,,,Irish
+Pastrami,,meat,g,,,170204,,,,,,,American
+Pastirma,,meat,g,,,,205,33,1,8,0,0,Turkish
+Beef liver,raw,meat,g,,,169451,,,,,,,Global
+Beef liver,pan-fried,meat,g,,,168627,,,,,,,Global
+Beef tongue,simmered,meat,g,,,170598,,,,,,,Global
+Ground lamb,raw,meat,g,,,174370,,,,,,,Global
+Ground lamb,broiled,meat,g,,,172544,,,,,,,Global
+Leg of lamb,raw,meat,g,,,172549,,,,,,,Global
+Leg of lamb,roasted,meat,g,,,172550,,,,,,,Global
+Lamb chops,raw,meat,g,,,172586,,,,,,,Global
+Lamb chops,broiled,meat,g,,,172489,,,,,,,Global
+Lamb shoulder,raw,meat,g,,,172496,,,,,,,Global
+Lamb shoulder,braised,meat,g,,,172497,,,,,,,Global
+Lamb cubes,raw,meat,g,,,172508,,,,,,,Global
+Lamb cubes,broiled,meat,g,,,172510,,,,,,,Global
+Mutton,roasted,meat,g,,,167634,,,,,,,Global
+Goat meat,raw,meat,g,,,,109,20.6,0,2.3,0,0,Global
+Goat meat,cooked,meat,g,,,,143,27,0,3,0,0,Global
+Ground pork,raw,meat,g,,,167902,,,,,,,Global
+Ground pork,cooked,meat,g,,,167903,,,,,,,Global
+Pork chop,raw,meat,g,,,168238,,,,,,,Global
+Pork chop,broiled,meat,g,,,167827,,,,,,,Global
+Pork tenderloin,raw,meat,g,,,168312,,,,,,,Global
+Pork tenderloin,roasted,meat,g,,,167905,,,,,,,Global
+Pork shoulder,raw,meat,g,,,167843,,,,,,,Global
+Pork shoulder,roasted,meat,g,,,167844,,,,,,,Global
+Pork belly,raw,meat,g,,,167812,,,,,,,Global
+Pork ribs,raw,meat,g,,,167853,,,,,,,Global
+Pork ribs,braised,meat,g,,,167854,,,,,,,Global
+Bacon,raw,meat,g,28,,168277,,,,,,,Global
+Bacon,pan-fried,meat,g,8,,168322,,,,,,,Global
+Canadian bacon,,meat,g,,,168383,,,,,,,Global
+Ham,sliced,meat,g,28,,173864,,,,,,,Global
+Prosciutto,,meat,g,,,,250,26,0,16,0,0,Italian
+Jamon serrano,,meat,g,,,,241,31,0.1,13,0,0,Spanish
+Veal cutlet,raw,meat,g,,,172643,,,,,,,Global
+Veal chop,grilled,meat,g,,,172650,,,,,,,Global
+Rabbit,raw,meat,g,,,172521,,,,,,,Global
+Rabbit,roasted,meat,g,,,172522,,,,,,,Global
+Venison,raw,meat,g,,,172602,,,,,,,Global
+Italian sausage,raw,meat,g,83,,171631,,,,,,,Italian
+Italian sausage,pan-fried,meat,g,68,,174586,,,,,,,Italian
+Pork sausage,raw,meat,g,40,,172934,,,,,,,Global
+Bratwurst,cooked,meat,g,85,,171620,,,,,,,German
+Chorizo,raw,meat,g,60,,173859,,,,,,,Spanish
+Sucuk,,meat,g,,,,430,20,2,38,0,0,Turkish
+Merguez,,meat,g,60,,,300,15,2,26,0,0,North African
+Salami,dry,meat,g,9,,172938,,,,,,,Italian
+Pepperoni,,meat,g,,,,494,21,1.5,44,0,0,American
+Bologna,,meat,g,28,,171637,,,,,,,Global
+Mortadella,,meat,g,28,,,311,16,1.5,27,0,0,Italian
+Chicken breast,raw,poultry,g,170,,171077,,,,,,,Global
+Chicken breast,roasted,poultry,g,120,140,171477,,,,,,,Global
+Chicken breast with skin,raw,poultry,g,,,171474,,,,,,,Global
+Chicken breast with skin,roasted,poultry,g,,,171075,,,,,,,Global
+Chicken thigh,raw,poultry,g,95,,173627,,,,,,,Global
+Chicken thigh,roasted,poultry,g,75,,172388,,,,,,,Global
+Chicken drumstick,raw,poultry,g,90,,173614,,,,,,,Global
+Chicken drumstick,roasted,poultry,g,70,,172376,,,,,,,Global
+Chicken wings,raw,poultry,g,34,,172390,,,,,,,Global
+Chicken wings,roasted,poultry,g,25,,172392,,,,,,,Global
+Whole chicken,raw,poultry,g,,,171447,,,,,,,Global
+Whole chicken,roasted,poultry,g,,,171450,,,,,,,Global
+Rotisserie chicken breast,,poultry,g,,,171123,,,,,,,Global
+Fried chicken,breast,poultry,g,,,171476,,,,,,,Global
+Fried chicken,drumstick,poultry,g,75,,172374,,,,,,,Global
+Ground chicken,raw,poultry,g,,,171116,,,,,,,Global
+Ground chicken,cooked,poultry,g,,,171117,,,,,,,Global
+Chicken liver,raw,poultry,g,,,171060,,,,,,,Global
+Chicken liver,simmered,poultry,g,,,171061,,,,,,,Global
+Chicken feet,boiled,poultry,g,,,171119,,,,,,,Chinese
+Chicken breast slices,,poultry,g,28,,172963,,,,,,,Global
+Cornish hen,roasted,poultry,g,,,171107,,,,,,,Global
+Turkey breast,raw,poultry,g,,,171528,,,,,,,Global
+Turkey breast,roasted,poultry,g,,,171529,,,,,,,Global
+Ground turkey,raw,poultry,g,,,171505,,,,,,,Global
+Ground turkey,cooked,poultry,g,,,171506,,,,,,,Global
+Turkey thigh,roasted,poultry,g,,,171137,,,,,,,Global
+Turkey breast slices,,poultry,g,28,,172941,,,,,,,Global
+Turkey ham,,poultry,g,28,,168092,,,,,,,Global
+Turkey bacon,,poultry,g,8,,171639,,,,,,,Global
+Duck,raw,poultry,g,,,172408,,,,,,,Global
+Duck,roasted,poultry,g,,,172409,,,,,,,Global
+Duck breast,with skin,poultry,g,,,171510,,,,,,,Global
+Duck breast,skinless,poultry,g,,,171511,,,,,,,Global
+Quail,raw,poultry,g,,,172418,,,,,,,Global
+Quail,cooked,poultry,g,,,169902,,,,,,,Global
+Salmon,raw,fish,g,154,,175167,,,,,,,Global
+Salmon,baked,fish,g,130,,175168,,,,,,,Global
+Salmon,smoked,fish,g,,,171985,,,,,,,Global
+Salmon,canned,fish,g,,,173690,,,,,,,Global
+Tuna steak,raw,fish,g,,,175159,,,,,,,Global
+Tuna steak,cooked,fish,g,,,172006,,,,,,,Global
+Canned tuna,in water,fish,g,,160,173709,,,,,,,Global
+Canned tuna,in oil,fish,g,,160,173708,,,,,,,Global
+Cod,raw,fish,g,,,171955,,,,,,,Global
+Cod,cooked,fish,g,,,171956,,,,,,,Global
+Salt cod,dried,fish,g,,,174190,,,,,,,Portuguese
+Haddock,raw,fish,g,,,171964,,,,,,,Global
+Haddock,cooked,fish,g,,,174198,,,,,,,Global
+Smoked haddock,,fish,g,,,174199,,,,,,,British
+Pollock,raw,fish,g,,,173725,,,,,,,Global
+Pollock,cooked,fish,g,,,173726,,,,,,,Global
+Tilapia,raw,fish,g,,,175176,,,,,,,Global
+Tilapia,cooked,fish,g,,,175177,,,,,,,Global
+Catfish,raw,fish,g,,,175165,,,,,,,Global
+Catfish,cooked,fish,g,,,175166,,,,,,,Global
+Rainbow trout,raw,fish,g,,,173717,,,,,,,Global
+Rainbow trout,cooked,fish,g,,,173718,,,,,,,Global
+Sea bass,raw,fish,g,,,175142,,,,,,,Global
+Sea bass,cooked,fish,g,,,173694,,,,,,,Global
+Halibut,raw,fish,g,,,174200,,,,,,,Global
+Halibut,cooked,fish,g,,,174201,,,,,,,Global
+Red snapper,raw,fish,g,,,173698,,,,,,,Global
+Red snapper,cooked,fish,g,,,173699,,,,,,,Global
+Swordfish,raw,fish,g,,,173703,,,,,,,Global
+Swordfish,cooked,fish,g,,,173704,,,,,,,Global
+Mackerel,raw,fish,g,,,175119,,,,,,,Global
+Mackerel,cooked,fish,g,,,175120,,,,,,,Global
+Canned mackerel,,fish,g,,,175121,,,,,,,Global
+Smoked mackerel,,fish,g,,,,305,19,0,25,0,0,British
+Herring,raw,fish,g,,,175116,,,,,,,Global
+Pickled herring,,fish,g,,,175118,,,,,,,Nordic
+Sardines,raw,fish,g,,,,135,19,0,6,0,0,Mediterranean
+Sardines,canned in oil,fish,g,,,175139,,,,,,,Global
+Sardines,in tomato sauce,fish,g,,,175140,,,,,,,Global
+Anchovies,fresh,fish,g,,,174182,,,,,,,Mediterranean
+Anchovies,canned,fish,g,,,174183,,,,,,,Mediterranean
+Eel,raw,fish,g,,,174193,,,,,,,Global
+Eel,cooked,fish,g,,,174194,,,,,,,Japanese
+Milkfish,raw,fish,g,,,173675,,,,,,,Filipino
+Hilsa,raw,fish,g,,,,270,21,0,20,0,0,Bengali
+Surimi,,fish,g,,,173702,,,,,,,Japanese
+Fish sticks,frozen,fish,g,,,174195,,,,,,,Global
+Caviar,,fish,g,,,174188,,,,,,,Global
+Shrimp,raw,fish,g,14,145,175179,,,,,,,Global
+Shrimp,cooked,fish,g,7,145,175180,,,,,,,Global
+Shrimp,fried,fish,g,20,,171970,,,,,,,Global
+Crab,raw,fish,g,,,174204,,,,,,,Global
+Crab,cooked,fish,g,,,174205,,,,,,,Global
+Lobster,cooked,fish,g,,,174209,,,,,,,Global
+Squid,raw,fish,g,,,174223,,,,,,,Global
+Squid,fried,fish,g,,,171982,,,,,,,Mediterranean
+Octopus,raw,fish,g,,,174218,,,,,,,Mediterranean
+Octopus,cooked,fish,g,,,174249,,,,,,,Mediterranean
+Mussels,raw,fish,g,,,174216,,,,,,,Global
+Mussels,cooked,fish,g,,,174217,,,,,,,Global
+Clams,raw,fish,g,,,174214,,,,,,,Global
+Clams,cooked,fish,g,,,171975,,,,,,,Global
+Oysters,raw,fish,g,20,,174219,,,,,,,Global
+Scallops,raw,fish,g,,,174220,,,,,,,Global
+Olive oil,,fat,g,,,171413,,,,,,,Global
+Sunflower oil,,fat,g,,,171025,,,,,,,Global
+Canola oil,,fat,g,,,172336,,,,,,,Global
+Corn oil,,fat,g,,,171029,,,,,,,Global
+Coconut oil,,fat,g,,,171412,,,,,,,Global
+Sesame oil,,fat,g,,,171016,,,,,,,Global
+Peanut oil,,fat,g,,,171410,,,,,,,Global
+Soybean oil,,fat,g,,,171411,,,,,,,Global
+Palm oil,,fat,g,,,171015,,,,,,,Global
+Avocado oil,,fat,g,,,173573,,,,,,,Global
+Flaxseed oil,,fat,g,,,167702,,,,,,,Global
+Walnut oil,,fat,g,,,171030,,,,,,,Global
+Grapeseed oil,,fat,g,,,171028,,,,,,,Global
+Rice bran oil,,fat,g,,,171013,,,,,,,Global
+Safflower oil,,fat,g,,,171026,,,,,,,Global
+Mustard oil,,fat,g,,,172337,,,,,,,Indian
+Almond oil,,fat,g,,,171031,,,,,,,Global
+Butter,salted,fat,g,5,,173410,,,,,,,Global
+Butter,unsalted,fat,g,5,,173430,,,,,,,Global
+Ghee,,fat,g,,,171314,,,,,,,Indian
+Lard,,fat,g,,,171401,,,,,,,Global
+Beef tallow,,fat,g,,,171400,,,,,,,Global
+Chicken fat,,fat,g,,,173564,,,,,,,Global
+Goose fat,,fat,g,,,173572,,,,,,,European
+Margarine,,fat,g,5,,171436,,,,,,,Global
+Vegetable shortening,,fat,g,,,171011,,,,,,,Global
+Milk chocolate,,sweet,g,,,167587,,,,,,,Global
+Dark chocolate,,sweet,g,,,167976,,,,,,,Global
+White chocolate,,sweet,g,,,167571,,,,,,,Global
+Chocolate hazelnut spread,,sweet,g,,,168000,,,,,,,Global
+Sugar,,sweet,g,,200,169655,,,,,,,Global
+Brown sugar,,sweet,g,,213,168833,,,,,,,Global
+Powdered sugar,,sweet,g,,120,169656,,,,,,,Global
+Honey,,sweet,g,,340,169640,,,,,,,Global
+Maple syrup,,sweet,g,,,169661,,,,,,,Global
+Molasses,,sweet,g,,,168820,,,,,,,Global
+Jam,,sweet,g,,,169641,,,,,,,Global
+Ice cream,vanilla,sweet,g,,132,167575,,,,,,,Global
+Ice cream,chocolate,sweet,g,,132,168809,,,,,,,Global
+Ice cream,strawberry,sweet,g,,132,168810,,,,,,,Global
+Frozen yogurt,,sweet,g,,,168105,,,,,,,Global
+Sherbet,,sweet,g,,,167577,,,,,,,Global
+Chocolate cake,,sweet,g,,,174934,,,,,,,Global
+Pound cake,,sweet,g,,,172704,,,,,,,Global
+Sponge cake,,sweet,g,,,172706,,,,,,,Global
+Cheesecake,,sweet,g,,,172711,,,,,,,Global
+Chocolate chip cookie,,sweet,g,16,,172716,,,,,,,Global
+Oatmeal cookie,,sweet,g,16,,172725,,,,,,,Global
+Brownie,,sweet,g,56,,172713,,,,,,,Global
+Butter cookies,,sweet,g,8,,172819,,,,,,,Global
+Gingersnap cookies,,sweet,g,7,,174956,,,,,,,Global
+Graham crackers,,sweet,g,14,,174957,,,,,,,Global
+Doughnut,,sweet,g,60,,172758,,,,,,,Global
+Eclair,,sweet,g,,,167534,,,,,,,French
+Pumpkin pie,,sweet,g,,,172787,,,,,,,American
+Pecan pie,,sweet,g,,,172786,,,,,,,American
+Chocolate pudding,,sweet,g,,,168778,,,,,,,Global
+Rice pudding,,sweet,g,,,168782,,,,,,,Global
+Jelly beans,,sweet,g,,,167991,,,,,,,Global
+Marshmallows,,sweet,g,,,167995,,,,,,,Global
+Caramel candy,,sweet,g,,,167974,,,,,,,Global
+Fudge,,sweet,g,,,167987,,,,,,,American
+Halva,,sweet,g,,,167996,,,,,,,Middle Eastern
+Baklava,,sweet,g,40,,,430,6,50,24,2.5,30,Turkish
+Lokum,,sweet,g,15,,,325,0.2,80,0.5,0,65,Turkish
+Mochi,,sweet,g,45,,,225,2.5,52,0.5,0.5,20,Japanese
+Gulab jamun,,sweet,g,40,,,330,5.5,50,12,0.5,38,Indian
+Jalebi,,sweet,g,30,,,400,3,70,12,0.5,50,Indian
+Kheer,,sweet,g,,,,130,3.5,20,4,0.2,15,Indian
+Churros,,sweet,g,40,,,400,5,48,21,1.5,14,Spanish
+Tiramisu,,sweet,g,,,,280,5,28,16,0.5,20,Italian
+Kunefe,,sweet,g,,,,370,7,38,21,1,25,Turkish
+Pastel de nata,,sweet,g,60,,,300,6,35,15,0.8,17,Portuguese
+Creme brulee,,sweet,g,,,,290,4,22,21,0,21,French
+Panna cotta,,sweet,g,,,,230,3,20,15,0,19,Italian
+Gelato,,sweet,g,,,,190,3.5,25,8.5,0.3,22,Italian
+Brigadeiro,,sweet,g,15,,,420,4,60,18,1,55,Brazilian
+Tres leches cake,,sweet,g,,,,260,5.5,33,12,0.3,25,Latin American
+Potato chips,plain,snack,g,,,169677,,,,,,,Global
+Potato chips,baked,snack,g,,,169046,,,,,,,Global
+Tortilla chips,plain,snack,g,,,167558,,,,,,,Mexican
+Tortilla chips,nacho cheese,snack,g,,,167559,,,,,,,Mexican
+Corn chips,,snack,g,,,167537,,,,,,,Global
+Cheese puffs,,snack,g,,,167949,,,,,,,Global
+Popcorn,air-popped,snack,g,,8,167959,,,,,,,Global
+Popcorn,microwave,snack,g,,,167549,,,,,,,Global
+Caramel popcorn,,snack,g,,,167552,,,,,,,American
+Pretzels,,snack,g,,,167555,,,,,,,Global
+Rice cakes,,snack,g,9,,167557,,,,,,,Global
+Rice crackers,,snack,g,,,167966,,,,,,,Asian
+Saltine crackers,,snack,g,3,,172746,,,,,,,Global
+Water crackers,,snack,g,,,171856,,,,,,,Global
+Cheese crackers,,snack,g,,,167925,,,,,,,Global
+Rye crispbread,,snack,g,10,,172739,,,,,,,Nordic
+Snack crackers,,snack,g,,,171846,,,,,,,Global
+Whole wheat crackers,,snack,g,,,167933,,,,,,,Global
+Granola bar,soft,snack,g,42,,167954,,,,,,,Global
+Granola bar,hard,snack,g,25,,167542,,,,,,,Global
+Trail mix,,snack,g,,,167561,,,,,,,Global
+Beef jerky,,snack,g,,,167536,,,,,,,American
+Pork rinds,,snack,g,,,167961,,,,,,,Global
+Fruit leather,,snack,g,,,167541,,,,,,,Global
+Olives,green,snack,g,4,134,169096,,,,,,,Mediterranean
+Olives,black,snack,g,4,134,169094,,,,,,,Mediterranean
+Wasabi peas,,snack,g,,,173157,,,,,,,Japanese
+Seaweed snack,,snack,g,,,,450,25,25,28,10,1,Korean
+Roasted chickpeas,,snack,g,,,,398,19,58,10,15,8,Middle Eastern
+Protein bar,,snack,g,60,,,368,30,35,12,7,6,Global
+Papadum,,snack,g,,,,330,20,55,3,8,1,Indian
+Bhujia,,snack,g,,,,540,14,40,36,6,2,Indian
+Murukku,,snack,g,,,,495,8,55,27,3,1,Indian
+Prawn crackers,,snack,g,,,,515,3,60,29,1,1,Asian
+Banana chips,,snack,g,,,,520,2,58,31,4,25,Indian
+Plantain chips,,snack,g,,,,505,1.5,62,28,4,3,Latin American
+Cassava chips,,snack,g,,,,515,1.5,60,30,3,2,Global
+Makhana,,snack,g,,,,355,10,75,1,6,1,Indian
+Kale chips,,snack,g,,,,460,12,25,35,6,3,Global
+Pita chips,,snack,g,,,,450,10,65,17,4,2,Middle Eastern
+Chikki,,snack,g,,,,490,12,55,25,4,40,Indian
+Veggie chips,,snack,g,,,,490,3,60,27,5,6,Global
+Corn nuts,,snack,g,,,,415,8,70,12,6,2,Global
+Cola,regular,drink,ml,330,,174852,,,,,,,Global
+Cola,diet,drink,ml,330,,175099,,,,,,,Global
+Lemon-lime soda,,drink,ml,330,,173206,,,,,,,Global
+Orange soda,,drink,ml,330,,174854,,,,,,,Global
+Ginger ale,,drink,ml,330,,174846,,,,,,,Global
+Root beer,,drink,ml,330,,171871,,,,,,,American
+Tonic water,,drink,ml,200,,171869,,,,,,,Global
+Sparkling water,,drink,ml,330,,174842,,,,,,,Global
+Energy drink,regular,drink,ml,250,,173210,,,,,,,Global
+Energy drink,sugar-free,drink,ml,250,,171870,,,,,,,Global
+Sports drink,,drink,ml,500,,175108,,,,,,,Global
+Orange juice,,drink,ml,,,169098,,,,,,,Global
+Apple juice,,drink,ml,,,167771,,,,,,,Global
+Grape juice,,drink,ml,,,168207,,,,,,,Global
+Pineapple juice,,drink,ml,,,168187,,,,,,,Global
+Pomegranate juice,,drink,ml,,,167787,,,,,,,Middle Eastern
+Cranberry juice,,drink,ml,,,173214,,,,,,,Global
+Tomato juice,,drink,ml,,,170545,,,,,,,Global
+Carrot juice,,drink,ml,,,170491,,,,,,,Global
+Coconut water,,drink,ml,,,174831,,,,,,,Global
+Lemonade,,drink,ml,,,171884,,,,,,,Global
+Iced tea,,drink,ml,330,,171888,,,,,,,Global
+Black tea,,drink,ml,,,173227,,,,,,,Global
+Green tea,,drink,ml,,,171917,,,,,,,Asian
+Coffee,,drink,ml,,,171890,,,,,,,Global
+Espresso,,drink,ml,30,,171891,,,,,,,Italian
+Hot chocolate,,drink,ml,,,171879,,,,,,,Global
+Chocolate milk,,drink,ml,,,170880,,,,,,,Global
+Milkshake,,drink,ml,,,170884,,,,,,,American
+Soy milk,,drink,ml,,,172446,,,,,,,Global
+Almond milk,,drink,ml,,,174832,,,,,,,Global
+Rice milk,,drink,ml,,,171942,,,,,,,Global
+Horchata,,drink,ml,,,171941,,,,,,,Mexican
+Beer,regular,drink,ml,330,,168746,,,,,,,Global
+Beer,light,drink,ml,330,,168749,,,,,,,Global
+Wine,red,drink,ml,150,,173190,,,,,,,Global
+Wine,white,drink,ml,150,,174837,,,,,,,Global
+Vodka,,drink,ml,30,,174818,,,,,,,Global
+Whiskey,,drink,ml,30,,174819,,,,,,,Global
+Rum,,drink,ml,30,,174817,,,,,,,Global
+Gin,,drink,ml,30,,171919,,,,,,,Global
+Sake,,drink,ml,180,,167723,,,,,,,Japanese
+Hard cider,,drink,ml,330,,174146,,,,,,,Global
+Ayran,,drink,ml,250,,,33,1.7,2.2,1.8,0,2.2,Turkish
+Lassi,sweet,drink,ml,250,,,86,3,14,2,0,13,Indian
+Mango lassi,,drink,ml,250,,,96,2.5,17,2,0.3,16,Indian
+Kombucha,,drink,ml,330,,,14,0,3.5,0,0,3,Global
+Cappuccino,,drink,ml,180,,,40,2.2,3.3,2,0,3.3,Italian
+Latte,,drink,ml,300,,,44,2.7,4,1.9,0,4,Italian
+Flat white,,drink,ml,180,,,51,3,4.2,2.5,0,4.2,Australian
+Mocha,,drink,ml,300,,,72,2.8,9,2.8,0.3,8.5,Global
+Matcha latte,,drink,ml,300,,,54,2.5,6,2.2,0.2,5,Japanese
+Masala chai,,drink,ml,200,,,55,1.8,7.5,2,0,7,Indian
+Turkish coffee,,drink,ml,60,,,4,0.3,0.6,0.1,0,0,Turkish
+Bubble tea,,drink,ml,500,,,62,0.8,12,1.5,0.3,10,Taiwanese
+Boza,,drink,ml,,,,78,1,17,0.5,0.5,8,Turkish
+Salep,,drink,ml,200,,,90,2.5,15,2.5,0,12,Turkish
+Sugarcane juice,,drink,ml,,,,72,0.2,17.5,0.1,0,16,Global
+Oat milk,,drink,ml,,,,44,1,6.5,1.5,0.8,4,Global
+Drinking yogurt,,drink,ml,,,,65,3,11,1.2,0,9,Global
+Smoothie,,drink,ml,,,,55,1,12,0.5,1.2,10,Global
+Sparkling wine,,drink,ml,125,,,76,0.2,2.2,0,0,1.5,Global
+Raki,,drink,ml,40,,,260,0,0.5,0,0,0,Turkish
+Ketchup,,sauce,g,17,,168556,,,,,,,Global
+Mayonnaise,,sauce,g,14,,171009,,,,,,,Global
+Mustard,,sauce,g,5,,172234,,,,,,,Global
+Soy sauce,,sauce,ml,15,,174277,,,,,,,Asian
+Hummus,,sauce,g,,246,174289,,,,,,,Middle Eastern
+Pesto,,sauce,g,,,171579,,,,,,,Italian
+Salsa,,sauce,g,,260,174524,,,,,,,Mexican
+Sriracha,,sauce,g,,,171186,,,,,,,Thai
+Barbecue sauce,,sauce,g,,,174523,,,,,,,American
+Teriyaki sauce,,sauce,ml,15,,171167,,,,,,,Japanese
+Hoisin sauce,,sauce,g,,,172886,,,,,,,Chinese
+Oyster sauce,,sauce,g,,,174529,,,,,,,Chinese
+Fish sauce,,sauce,ml,15,,174531,,,,,,,Southeast Asian
+Worcestershire sauce,,sauce,ml,5,,171610,,,,,,,British
+Hot sauce,,sauce,ml,5,,174527,,,,,,,Global
+Tartar sauce,,sauce,g,,,171826,,,,,,,Global
+Sweet and sour sauce,,sauce,g,,,174066,,,,,,,Chinese
+Pasta sauce,,sauce,g,,250,171192,,,,,,,Italian
+Tomato paste,,sauce,g,16,,170459,,,,,,,Global
+Ranch dressing,,sauce,g,,,173592,,,,,,,American
+Caesar dressing,,sauce,g,,,169055,,,,,,,American
+Italian dressing,,sauce,g,,,171019,,,,,,,Global
+Vinaigrette,,sauce,g,,,171417,,,,,,,French
+Apple cider vinegar,,sauce,ml,15,,173469,,,,,,,Global
+Miso paste,,sauce,g,,,172442,,,,,,,Japanese
+Beef gravy,,sauce,g,,,171564,,,,,,,British
+Bechamel,,sauce,g,,,174542,,,,,,,French
+Horseradish,,sauce,g,,,173472,,,,,,,Eastern European
+Wasabi,,sauce,g,,,171831,,,,,,,Japanese
+Peanut sauce,,sauce,g,,,174070,,,,,,,Southeast Asian
+Guacamole,,sauce,g,,,,166,2,8,14,5.5,1,Mexican
+Tzatziki,,sauce,g,,,,95,4,4,7,0.4,3,Greek
+Gochujang,,sauce,g,,,,200,4,42,1.5,3,18,Korean
+Harissa,,sauce,g,,,,105,3,10,6,4,5,North African
+Tahini sauce,,sauce,g,,,,255,7,8,22,3,1,Middle Eastern
+Baba ghanoush,,sauce,g,,,,130,2,7,11,3.5,3,Middle Eastern
+Raita,,sauce,g,,,,54,3,5,2.5,0.3,4,Indian
+Chimichurri,,sauce,g,,,,220,1,4,22,2,1,Argentinian
+Thai curry paste,,sauce,g,,,,130,2.5,15,7,5,5,Thai
+Sambal oelek,,sauce,g,,,,50,1.5,9,1,3,4,Indonesian
+Chili crisp,,sauce,g,,,,520,5,15,50,4,4,Chinese
+Sweet chili sauce,,sauce,g,,,,190,0.3,46,0.2,0.5,40,Thai
+Aioli,,sauce,g,,,,650,1,2,70,0,0.5,Spanish
+Mango chutney,,sauce,g,,,,190,0.5,47,0.3,1,38,Indian
+Mint chutney,,sauce,g,,,,70,3,8,3,3,3,Indian
+Ajvar,,sauce,g,,,,90,1.5,8,6,3,6,Balkan
+Ezme,,sauce,g,,,,70,1.3,6,4.5,2,4,Turkish
+Muhammara,,sauce,g,,,,250,4,14,20,3.5,6,Middle Eastern
+Tikka masala sauce,,sauce,g,,,,112,2,8,8,1.5,5,Indian
+Ponzu,,sauce,ml,15,,,40,2,8,0,0,5,Japanese
+Whey protein powder,,supplement,g,30,,173180,,,,,,,Global
+Whey protein isolate,,supplement,g,30,,173177,,,,,,,Global
+Soy protein powder,,supplement,g,30,,173181,,,,,,,Global
+Casein protein,,supplement,g,30,,,365,78,6,3,0,3,Global
+Pea protein powder,,supplement,g,30,,,390,80,5,6,2,1,Global
+Creatine monohydrate,,supplement,g,5,,,0,0,0,0,0,0,Global
+Mass gainer,,supplement,g,100,,,390,25,62,5,2,15,Global
+Collagen peptides,,supplement,g,10,,,360,90,0,0,0,0,Global
+Protein shake,,supplement,ml,330,,,59,8.5,3.5,1.2,0.5,2,Global
+Meal replacement shake,,supplement,ml,250,,174823,,,,,,,Global
+Menemen,,dish,g,,,,130,6,5,10,1,3,Turkish
+Lahmacun,,dish,g,120,,,230,10,30,8,2,2,Turkish
+Mercimek çorbası,,dish,ml,,,,55,3,8,1.5,2,1,Turkish
+Karnıyarık,,dish,g,,,,130,6,7,9,2,3,Turkish
+Döner kebab,,dish,g,,,,230,20,2,16,0,1,Turkish
+Dürüm döner,,dish,g,250,,,220,12,22,9,1.5,2,Turkish
+Izgara köfte,,dish,g,30,,,250,18,5,17,0.5,1,Turkish
+Mantı,,dish,g,,,,190,8,25,6,1.5,1.5,Turkish
+Kaşarlı pide,,dish,g,250,,,270,11,35,9,2,2,Turkish
+Su böreği,,dish,g,100,,,270,8,26,15,1,1,Turkish
+Kuru fasulye,,dish,g,,,,110,6,14,3.5,5,1.5,Turkish
+İmam bayıldı,,dish,g,,,,110,2,8,8,3,5,Turkish
+Çiğ köfte,,dish,g,25,,,165,4,28,4,5,2,Turkish
+Bulgur pilavı,,dish,g,,,,125,3.5,22,2.5,3,0.5,Turkish
+İskender kebab,,dish,g,,,,200,13,13,11,1,2,Turkish
+Kumpir,,dish,g,400,,,130,3,18,5,2,1,Turkish
+Falafel,,dish,g,17,,,330,13,32,18,5,2,Middle Eastern
+Chicken shawarma wrap,,dish,g,250,,,210,14,20,8,1.5,2,Middle Eastern
+Shakshuka,,dish,g,,,,80,5,6,5,1.5,4,Middle Eastern
+Kibbeh,,dish,g,60,,,250,12,18,14,2,1,Middle Eastern
+Tabbouleh,,dish,g,,,,120,2.5,12,7,3,2,Middle Eastern
+Fattoush,,dish,g,,,,85,2,9,5,2,3,Middle Eastern
+Koshari,,dish,g,,,,160,6,28,3,3.5,2,Egyptian
+Chicken kabsa,,dish,g,,,,170,12,22,4,1,1.5,Middle Eastern
+Lamb gyro,,dish,g,250,,,230,12,22,10,1.5,3,Greek
+Moussaka,,dish,g,,,,130,7,8,8,2,3,Greek
+Chicken biryani,,dish,g,,,,160,9,20,5,1,1,Indian
+Butter chicken,,dish,g,,,,150,11,6,9,1,3.5,Indian
+Palak paneer,,dish,g,,,,140,7,6,10,2,2,Indian
+Chana masala,,dish,g,,,,130,6,18,4,5,3,Indian
+Dal tadka,,dish,g,,,,100,5,13,3.5,3,1.5,Indian
+Samosa,,dish,g,60,,,290,5,28,17,2.5,1.5,Indian
+Chicken tikka masala,,dish,g,,,,140,12,6,8,1,3,Indian
+Masala dosa,,dish,g,150,,,170,4,28,4.5,1.5,1,Indian
+Idli,,dish,g,40,,,130,4,26,0.5,1,0.5,Indian
+Tandoori chicken,,dish,g,,,,190,25,3,8,0.5,1,Indian
+Vegetable curry,,dish,g,,,,90,2.5,10,4.5,3,3.5,Indian
+Kung pao chicken,,dish,g,,,167676,,,,,,,Chinese
+General Tso’s chicken,,dish,g,,,167675,,,,,,,Chinese
+Sweet and sour chicken,,dish,g,,,168081,,,,,,,Chinese
+Egg roll,,dish,g,85,,167667,,,,,,,Chinese
+Chinese fried rice,,dish,g,,,167668,,,,,,,Chinese
+Chicken chow mein,,dish,g,,,168083,,,,,,,Chinese
+Mapo tofu,,dish,g,,,,110,7,4,7,1,1.5,Chinese
+Pork dumplings,,dish,g,25,,,220,10,25,8,1.5,1.5,Chinese
+Wonton soup,,dish,ml,,,,35,3,4,1,0.3,0.5,Chinese
+Congee,,dish,g,,,,45,2,8,0.5,0.2,0,Chinese
+Steamed bao bun,,dish,g,70,,,230,7,38,5,1.5,8,Chinese
+Hainanese chicken rice,,dish,g,,,,180,10,27,4,0.5,0.5,Singaporean
+Salmon nigiri,,dish,g,35,,,150,7,24,3,0.5,5,Japanese
+California roll,,dish,g,30,,,150,4,26,3,1,4,Japanese
+Shoyu ramen,,dish,ml,,,,75,4,10,2,0.5,0.5,Japanese
+Shrimp tempura,,dish,g,35,,,240,10,20,13,1,1,Japanese
+Chicken teriyaki,,dish,g,,,,170,20,10,5,0,8,Japanese
+Miso soup,,dish,ml,,,,35,2.5,4,1,0.8,1,Japanese
+Japanese curry rice,,dish,g,,,,160,6,22,5,1.5,3,Japanese
+Onigiri,,dish,g,110,,,170,4,36,1,0.5,0,Japanese
+Chicken karaage,,dish,g,30,,,280,19,13,16,0.5,0.5,Japanese
+Gyoza,,dish,g,20,,,210,8,24,9,1,1.5,Japanese
+Bibimbap,,dish,g,,,,130,5,20,3.5,1.5,2,Korean
+Bulgogi,,dish,g,,,,180,17,8,9,0.3,6,Korean
+Japchae,,dish,g,,,,150,3,24,4.5,1.5,4,Korean
+Kimchi jjigae,,dish,ml,,,,50,4,3,3,1,1,Korean
+Tteokbokki,,dish,g,,,,190,4,40,2,1.5,8,Korean
+Korean fried chicken,,dish,g,,,,270,20,14,15,0.5,5,Korean
+Pad thai,,dish,g,,,,175,8,22,6,1.5,6,Thai
+Thai green curry,,dish,g,,,,120,9,5,7,1,3,Thai
+Tom yum soup,,dish,ml,,,,40,4,3,1.5,0.5,1.5,Thai
+Pho,,dish,ml,,,,45,4,6,0.8,0.3,0.5,Vietnamese
+Banh mi,,dish,g,200,,,250,10,34,8,2,3,Vietnamese
+Nasi goreng,,dish,g,,,,170,6,26,5,1,2,Indonesian
+Chicken satay,,dish,g,30,,,190,19,6,10,0.5,4,Southeast Asian
+Beef rendang,,dish,g,,,,220,20,5,14,1,2,Malaysian
+Fresh spring roll,,dish,g,80,,,110,4,18,2,1,3,Vietnamese
+Massaman curry,,dish,g,,,,150,9,9,9,1.5,4,Thai
+Soft beef taco,,dish,g,100,,170763,,,,,,,Mexican
+Bean burrito,,dish,g,200,,172038,,,,,,,Mexican
+Cheese quesadilla,,dish,g,,,169035,,,,,,,Mexican
+Pork tamale,,dish,g,130,,168067,,,,,,,Mexican
+Nachos with cheese,,dish,g,,,170291,,,,,,,Mexican
+Chicken and rice,,dish,g,,,167659,,,,,,,Latin American
+Beef empanada,,dish,g,90,,167660,,,,,,,Latin American
+Black bean soup,,dish,ml,,,168068,,,,,,,Latin American
+Ceviche,,dish,g,,,,90,13,5,2,1,2,Peruvian
+Pozole,,dish,ml,,,,70,6,8,2,1.5,1,Mexican
+Huevos rancheros,,dish,g,,,,140,7,10,8,2,2,Mexican
+Feijoada,,dish,g,,,,150,10,10,8,3,1,Brazilian
+Tacos al pastor,,dish,g,60,,,190,11,18,8,1.5,3,Mexican
+Spaghetti with meat sauce,,dish,g,,,167680,,,,,,,Italian
+Lasagna,,dish,g,,,169850,,,,,,,Italian
+Spaghetti and meatballs,,dish,g,,,169029,,,,,,,Italian
+Cheese ravioli,,dish,g,,,169037,,,,,,,Italian
+Chicken parmesan,,dish,g,,,168062,,,,,,,Italian
+Risotto,,dish,g,,,,150,4,22,5,0.5,0.5,Italian
+Spaghetti carbonara,,dish,g,,,,190,8,22,8,1,1,Italian
+Fettuccine alfredo,,dish,g,,,,190,7,22,8,1,1.5,Italian
+Minestrone,,dish,ml,,,171550,,,,,,,Italian
+Caprese salad,,dish,g,,,,160,9,3,13,0.5,2,Italian
+Ratatouille,,dish,g,,,,60,1.5,8,3,2.5,5,French
+Quiche Lorraine,,dish,g,,,,270,10,15,19,0.5,2,French
+Paella,,dish,g,,,,150,9,20,4,1,1,Spanish
+Spanish tortilla,,dish,g,,,,160,6,11,10,1,1.5,Spanish
+Gazpacho,,dish,ml,,,,45,1,5,2.5,1,4,Spanish
+Croque monsieur,,dish,g,200,,,290,14,20,17,1,2,French
+French onion soup,,dish,ml,,,171551,,,,,,,French
+Beef stroganoff,,dish,g,,,,150,12,5,9,0.5,2,Russian
+Wiener schnitzel,,dish,g,,,,250,18,15,13,1,0.5,Austrian
+Fish and chips,,dish,g,,,,240,12,22,12,2,0.5,British
+Shepherd’s pie,,dish,g,,,,120,7,12,5,1.5,2,British
+Borscht,,dish,ml,,,,45,1.5,7,1.5,1.5,4,Eastern European
+Pierogi,,dish,g,35,,,190,6,28,6,1.5,1.5,Polish
+Cheeseburger,,dish,g,120,,170692,,,,,,,American
+Big Mac,,dish,g,215,,170720,,,,,,,American
+French fries,,dish,g,,,170698,,,,,,,American
+Chicken nuggets,,dish,g,18,,170725,,,,,,,American
+Fried chicken breast,,dish,g,,,170756,,,,,,,American
+Crispy chicken sandwich,,dish,g,180,,170318,,,,,,,American
+Fish sandwich,,dish,g,170,,170296,,,,,,,American
+Tuna sub,,dish,g,,,170299,,,,,,,American
+Pepperoni pizza,,dish,g,110,,170762,,,,,,,American
+Cheese pizza,,dish,g,110,,170714,,,,,,,American
+Coleslaw,,dish,g,,,170300,,,,,,,American
+Chili con carne,,dish,g,,,169028,,,,,,,American
+Macaroni and cheese,,dish,g,,,169770,,,,,,,American
+Hot dog,,dish,g,100,,,250,10,19,15,1,3,American
+Grilled cheese sandwich,,dish,g,130,,,330,13,28,18,1.5,4,American
+Club sandwich,,dish,g,250,,,210,12,18,10,1.5,3,American
+Buffalo wings,,dish,g,30,,,280,22,3,20,0.3,0.5,American
+BBQ ribs,,dish,g,,,,290,22,9,19,0,8,American
+Caesar salad,,dish,g,,,,110,4,6,8,1.5,1,American
+Jollof rice,,dish,g,,,,160,3.5,28,4,1,2,West African
+Doro wat,,dish,g,,,,150,12,5,9,1,2,Ethiopian
+Misir wat,,dish,g,,,,110,6,15,3,4,2,Ethiopian
+Chicken tagine,,dish,g,,,,130,12,8,6,2,4,Moroccan
+Couscous with vegetables,,dish,g,,,,130,4,22,2.5,3,2,Moroccan
+Egusi soup,,dish,g,,,,170,9,5,13,1.5,1,West African
+Fufu,,dish,g,,,,130,1,31,0.2,1,0.5,West African
+Suya,,dish,g,,,,250,25,5,15,1,1,West African
+Ugali with sukuma wiki,,dish,g,,,,80,2.5,15,1.5,1.5,0.5,East African
+Chicken noodle soup,,dish,ml,,,171543,,,,,,,Global
+Tomato soup,,dish,ml,,,171176,,,,,,,Global
+Vegetable soup,,dish,ml,,,171559,,,,,,,Global
+Lentil soup,,dish,ml,,,171549,,,,,,,Global
+Omelette,,dish,g,120,,172185,,,,,,,Global
+Garden salad,,dish,g,,,,20,1.3,3.5,0.2,1.5,2,Global
+Veggie burger,,dish,g,150,,,190,10,18,8,4,2,Global
+Avocado toast,,dish,g,110,,,210,5,22,12,5,2,Global
+Peanut butter and jelly sandwich,,dish,g,100,,,350,11,45,14,3,17,Global
+Vegetable stir-fry,,dish,g,,,,70,2.5,8,3,2.5,4,Global
+Chicken salad,,dish,g,,,,200,14,4,14,0.3,2,Global
+Turnip greens,raw,vegetable,g,,36,170061,,,,,,,Global
+Beet greens,raw,vegetable,g,,38,170375,,,,,,,Global
+Kohlrabi,raw,vegetable,g,135,135,168424,,,,,,,Eastern European
+Celeriac,raw,vegetable,g,,156,170400,,,,,,,Global
+Pigeon peas,boiled,legume,g,,170,172437,,,,,,,Caribbean
+Sorghum,dried,grain,g,,192,169716,,,,,,,African
+Teff,dried,grain,g,,193,169747,,,,,,,Ethiopian
+Tapioca pearls,dried,grain,g,,152,169717,,,,,,,Global
+Cornstarch,,other,g,,128,169698,,,,,,,Global
+Cocoa powder,,other,g,,86,169593,,,,,,,Global
+Crayfish,cooked,fish,g,,,174207,,,,,,,Cajun
+Carp,cooked,fish,g,,,174185,,,,,,,Eastern European
+Smoked salmon,,fish,g,,,171985,,,,,,,Scandinavian
+Redcurrants,raw,fruit,g,,112,173964,,,,,,,Scandinavian
+Gooseberries,raw,fruit,g,,150,173030,,,,,,,Eastern European
+Applesauce,,fruit,g,,244,171695,,,,,,,Global
+Tomato sauce,,sauce,g,,245,170054,,,,,,,Global
+Amaranth,dried,grain,g,,193,170682,,,,,,,Latin American
+Coconut milk,,drink,ml,,,170173,,,,,,,Southeast Asian
+Chicken broth,,sauce,ml,,,174536,,,,,,,Global
+Beef broth,,sauce,ml,,,171538,,,,,,,Global
+Capers,,sauce,g,,,172238,,,,,,,Mediterranean
+Lemon juice,,drink,ml,,,167747,,,,,,,Global
+Waakye,,dish,g,,,,150,5,28,2,3,1,West African
+Kenkey,,grain,g,,,,140,3,30,0.8,2,0.5,West African
+Banku,,grain,g,,,,130,2.5,28,0.5,1.5,0.5,West African
+Akara,,snack,g,30,,,260,10,25,13,4,1,West African
+Fried plantain,,dish,g,,,,230,1.5,36,9,2,15,West African
+Pounded yam,,dish,g,,,,120,1.5,28,0.2,4,0.5,West African
+Okra soup,,dish,ml,,,,70,4,6,3.5,2.5,2,West African
+Efo riro,,dish,g,,,,115,6,5,8,2.5,2,West African
+Goat pepper soup,,dish,ml,,,,60,7,2,2.5,0.5,1,West African
+Puff puff,,snack,g,25,,,330,5,45,14,1.5,8,West African
+Mandazi,,snack,g,50,,,380,6,50,17,1.5,10,East African
+Nyama choma,,dish,g,,,,245,27,0,15,0,0,East African
+Githeri,,dish,g,,,,110,5,19,1.5,5,1.5,East African
+Sukuma wiki,,vegetable,g,,,,62,3,5,3.5,2.5,1,East African
+Ugali,,grain,g,,,,110,2.5,24,0.5,1.5,0.5,East African
+Matoke,,dish,g,,,,125,1,31,0.2,2,12,East African
+Shiro wat,,dish,g,,,,120,5,13,5.5,3,2,Ethiopian
+Kitfo,,meat,g,,,,220,20,1,15,0,0,Ethiopian
+Tibs,,dish,g,,,,200,22,3,11,0.5,1,Ethiopian
+Gomen,,vegetable,g,,,,57,3,5,2.8,2.5,1,Ethiopian
+Brik,,dish,g,90,,,280,10,24,16,1.5,1,North African
+Harira,,dish,ml,,,,70,4,10,1.5,2,2,North African
+Lamb tagine,,dish,g,,,,150,12,10,7,2,5,North African
+Msemen,,bread,g,90,,,330,7,46,13,2,2,North African
+Ful medames,,dish,g,,,,110,7,16,2,5,1,Egyptian
+Bobotie,,dish,g,,,,191,13,10,11,1,5,South African
+Biltong,,meat,g,,,,244,50,2,4,0,1,South African
+Boerewors,,meat,g,,,,279,15,3,23,0.5,1,South African
+Pap,,grain,g,,,,70,1.7,15,0.4,1,0.2,South African
+Bunny chow,,dish,g,,,,191,8,24,7,2,3,South African
+Chakalaka,,dish,g,,,,72,2.5,10,2.5,3,5,South African
+Malva pudding,,sweet,g,,,,298,4,48,10,0.8,30,South African
+Vetkoek,,bread,g,90,,,305,7,40,13,2,3,South African
+Peri-peri chicken,,poultry,g,,,,185,25,1,9,0.3,0.5,African
+Pupusa,,dish,g,100,,,225,8,28,9,2,1,Salvadoran
+Gallo pinto,,dish,g,,,,130,5,22,2.5,4,0.5,Costa Rican
+Ropa vieja,,dish,g,,,,156,16,5,8,1,3,Cuban
+Lomo saltado,,dish,g,,,,154,12,13,6,1.5,2,Peruvian
+Aji de gallina,,dish,g,,,,178,12,10,10,1,2,Peruvian
+Causa rellena,,dish,g,,,,142,5,17,6,2,1,Peruvian
+Anticuchos,,meat,g,,,,199,22,3,11,0.3,1,Peruvian
+Pollo a la brasa,,poultry,g,,,,212,25,1,12,0,0,Peruvian
+Coxinha,,snack,g,70,,,247,9,28,11,1,1.5,Brazilian
+Moqueca,,dish,g,,,,110,10,4,6,1,2,Brazilian
+Acai bowl,,dish,g,,,,155,2.5,25,5,3.5,14,Brazilian
+Picanha,,meat,g,,,,280,25,0,20,0,0,Brazilian
+Flan,,sweet,g,,,,144,4,23,4,0,20,Latin American
+Dulce de leche,,sweet,g,,,,320,7,55,8,0,55,Latin American
+Chilaquiles,,dish,g,,,,172,7,18,8,2.5,2,Mexican
+Chicken enchiladas,,dish,g,,,,171,10,17,7,2,2,Mexican
+Elote,,vegetable,g,,,,177,4,20,9,2.5,5,Mexican
+Mole poblano,,dish,g,,,,169,14,8,9,2,4,Mexican
+Carnitas,,meat,g,,,,249,24,0,17,0,0,Mexican
+Birria,,dish,g,,,,173,20,3,9,0.5,1,Mexican
+Pico de gallo,,sauce,g,,,,24,1,4.5,0.2,1.5,2.5,Mexican
+Chicken fajitas,,dish,g,,,,143,14,6,7,1.5,3,Mexican
+Tostones,,snack,g,20,,,257,1.5,38,11,2.5,1,Caribbean
+Mofongo,,dish,g,,,,236,4,28,12,3,1,Puerto Rican
+Jerk chicken,,poultry,g,,,,198,24,3,10,0.5,1.5,Jamaican
+Ackee and saltfish,,dish,g,,,,151,10,3,11,1.5,1,Jamaican
+Rice and peas,,dish,g,,,,151,4,27,3,3,0.5,Jamaican
+Curry goat,,dish,g,,,,161,17,3,9,1,1,Caribbean
+Jamaican patty,,snack,g,140,,,283,9,28,15,1.5,2,Jamaican
+Doubles,,snack,g,130,,,233,6,32,9,3,2,Trinidadian
+Callaloo,,vegetable,g,,,,62,3,5,3.5,2.5,1,Caribbean
+Milanesa,,dish,g,,,,249,18,15,13,1,1,Argentinian
+Kimbap,,dish,g,,,,167,5,30,3,1.5,2,Korean
+Sundubu jjigae,,dish,ml,,,,57,5,2.5,3,1,1,Korean
+Galbi,,meat,g,,,,247,20,8,15,0.3,6,Korean
+Kimchi fried rice,,dish,g,,,,168,5,28,4,1.5,1.5,Korean
+Jajangmyeon,,dish,g,,,,160,6,25,4,2,3,Korean
+Samgyetang,,dish,ml,,,,70,8,4,2.5,0.3,0.3,Korean
+Naengmyeon,,dish,g,,,,121,4,24,1,1,2,Korean
+Hotteok,,sweet,g,80,,,302,5,48,10,2,20,Korean
+Bun cha,,dish,g,,,,149,9,17,5,1.5,3,Vietnamese
+Banh xeo,,dish,g,,,,207,7,20,11,2,1,Vietnamese
+Com tam,,dish,g,,,,176,9,26,4,1,1.5,Vietnamese
+Bun bo Hue,,dish,ml,,,,70,5,8,2,0.5,1,Vietnamese
+Vietnamese iced coffee,,drink,ml,,,,89,1.5,14,3,0,13,Vietnamese
+Chicken adobo,,dish,g,,,,170,17,3,10,0.3,1.5,Filipino
+Sinigang,,dish,ml,,,,45,4,4,1.5,1,1,Filipino
+Lechon kawali,,meat,g,,,,382,18,1,34,0,0,Filipino
+Pancit canton,,dish,g,,,,156,6,24,4,2,2,Filipino
+Lumpia,,snack,g,30,,,249,8,25,13,1.5,2,Filipino
+Kare-kare,,dish,g,,,,154,10,6,10,1.5,1.5,Filipino
+Sisig,,dish,g,,,,274,16,3,22,0.3,1,Filipino
+Nasi lemak,,dish,g,,,,186,5,28,6,1.5,1.5,Malaysian
+Gado-gado,,dish,g,,,,135,6,12,7,3.5,4,Indonesian
+Mie goreng,,dish,g,,,,169,5,26,5,2,3,Indonesian
+Soto ayam,,dish,ml,,,,50,5,4,1.5,0.5,0.5,Indonesian
+Laksa,,dish,ml,,,,113,5,12,5,1,2,Malaysian
+Char kway teow,,dish,g,,,,191,6,26,7,1.5,2,Malaysian
+Ghormeh sabzi,,dish,g,,,,122,9,8,6,3,1.5,Persian
+Fesenjan,,dish,g,,,,192,12,9,12,2,6,Persian
+Kebab koobideh,,meat,g,,,,241,19,3,17,0.5,1.5,Persian
+Joojeh kebab,,poultry,g,,,,167,24,2,7,0.3,1,Persian
+Ash reshteh,,dish,ml,,,,74,4,11,1.5,3,1.5,Persian
+Kashk-e bademjan,,dish,g,,,,120,4,8,8,3,3,Persian
+Zereshk polo,,dish,g,,,,159,4,28,3.5,1,3,Persian
+Pelmeni,,dish,g,15,,,229,10,27,9,1.5,1,Russian
+Blini,,bread,g,45,,,199,6,28,7,1,4,Russian
+Syrniki,,dish,g,50,,,221,10,25,9,0.8,9,Russian
+Golabki,,dish,g,,,,109,6,10,5,2,3,Polish
+Bigos,,dish,g,,,,128,8,6,8,2.5,2.5,Polish
+Shchi,,dish,ml,,,,38,2,4,1.5,1,1.5,Russian
+Olivier salad,,dish,g,,,,168,5,10,12,1.5,2,Russian
+Kielbasa,,meat,g,,,,316,13,3,28,0.3,1,Polish
+Chicken Kiev,,dish,g,,,,278,17,12,18,0.8,1,Ukrainian
+Potato pancakes,,dish,g,50,,,218,4,28,10,2,1.5,Eastern European
+Burek,,dish,g,150,,,271,9,25,15,1.5,1.5,Balkan
+Cevapi,,meat,g,,,,247,17,2,19,0.3,0.5,Balkan
+Sarma,,dish,g,,,,118,6,10,6,2,2,Balkan
+Shopska salad,,vegetable,g,,,,73,3,4,5,1.2,3,Bulgarian
+Swedish meatballs,,dish,g,25,,,227,13,10,15,0.6,2,Scandinavian
+Gravlax,,fish,g,,,,200,20,3,12,0,2,Scandinavian
+Lefse,,bread,g,60,,,283,5,50,7,2,3,Norwegian
+Cinnamon roll,,sweet,g,80,,,349,6,52,13,2,20,Scandinavian
+Spanakopita,,dish,g,,,,238,8,20,14,2,1.5,Greek
+Souvlaki,,meat,g,,,,189,24,3,9,0.3,1,Greek
+Okonomiyaki,,dish,g,,,,188,7,22,8,2,3,Japanese
+Tonkatsu,,dish,g,,,,276,21,12,16,0.8,1,Japanese
+Yakitori,,poultry,g,,,,167,22,4,7,0.2,3,Japanese
+Peking duck,,poultry,g,,,,327,19,2,27,0,1,Chinese
+Som tam,,dish,g,,,,92,2,13,3.5,2.5,8,Thai
+Mango sticky rice,,sweet,g,,,,190,2.5,36,4,1.5,15,Thai
+Larb,,dish,g,,,,156,18,3,8,1,1,Thai
+Tom kha gai,,dish,ml,,,,73,4,3,5,0.5,1.5,Thai
+Rajma,,dish,g,,,,112,5,15,3.5,5,1.5,Indian
+Aloo gobi,,dish,g,,,,93,2,10,5,2.5,2,Indian
+Poha,,dish,g,,,,139,3,25,3,1.5,1,Indian
+Pav bhaji,,dish,g,,,,134,3,17,6,3,3,Indian
+Paneer tikka,,dish,g,,,,224,14,6,16,1,2,Indian
+Vada pav,,snack,g,120,,,254,6,35,10,2.5,3,Indian
+Sambar,,dish,ml,,,,52,2.5,7,1.5,2,2,Indian

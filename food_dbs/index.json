@@ -1,0 +1,12 @@
+{
+  "databases": [
+    {
+      "id": "starter",
+      "name": "World starter foods",
+      "description": "Everyday foods and dishes from around the world.",
+      "version": 1,
+      "foods": 1028,
+      "path": "assets/food_dbs/starter.json.gz"
+    }
+  ]
+}

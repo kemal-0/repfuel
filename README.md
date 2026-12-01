@@ -25,6 +25,8 @@ The app checks GitHub for a new release once a day and offers the download link.
 
 **Food**
 - Your own food database with photos, categories, cup weights and variants such as raw and cooked.
+- A starter list of about 1000 everyday foods and dishes from around the world. Search it, filter by category and import only the ones you want, from the setup wizard or My food database. Foods you already have are skipped.
+- Select several foods to delete them at once, or empty the whole food database.
 - Log in grams, ounces, millilitres, cups, spoons or pieces. Switching units converts the amount.
 - Meal presets you can tweak each time you log them.
 - Meals sorted by time, with meal names and order you choose.
@@ -69,6 +71,8 @@ Requests go straight from your phone to the provider you pick, using your own ke
 | Split import | The text you pasted |
 | Saving a key | A request that lists the provider's models, to check the key works |
 
+The starter foods need no key and are built into the app. The import screen also reads the list of extra food databases from this repository on GitHub.
+
 Requests can be cancelled. Keys are kept in Android secure storage, are never included in backups, and need your fingerprint, face or screen lock to be shown in full.
 
 ## Building
@@ -89,6 +93,16 @@ flutter test -j 1
 Release builds are signed with `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists, and with the debug key otherwise. That file and the keystore are not tracked.
 
 See [docs/infra.md](docs/infra.md) for how data is stored.
+
+### Starter foods
+
+The starter list is `assets/food_dbs/starter.json.gz`, built from `tool/starter_foods/seed.csv` by `tool/starter_foods/build.py`. Nutrition comes from USDA FoodData Central SR Legacy (public domain) where a row has an `fdc_id`, and from estimates otherwise, mostly for regional dishes.
+
+```
+python tool/starter_foods/build.py --usda <folder with the SR Legacy CSV files>
+```
+
+The script also updates `food_dbs/index.json`, the catalog the app reads from GitHub. Add an entry there to offer another food database.
 
 ## License
 
