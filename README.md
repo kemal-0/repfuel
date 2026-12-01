@@ -19,6 +19,8 @@ Everything stays on your phone. There is no account, no server and no ads. AI is
 
 Download the latest APK from [Releases](../../releases) and open it on your phone. Android may ask you to allow installs from your browser or file manager.
 
+The app checks GitHub for a new release once a day and offers the download link. Install the new APK over the old one and your data stays. You can turn the check off or run it by hand under Profile, Updates.
+
 ## Features
 
 **Food**
@@ -85,16 +87,6 @@ flutter test -j 1
 ```
 
 Release builds are signed with `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists, and with the debug key otherwise. That file and the keystore are not tracked.
-
-### Demo data
-
-`tool/demo_main.dart` fills a fresh install with two weeks of meals, weigh-ins and workouts. The screenshots above were made with it.
-
-```
-flutter run --release -t tool/demo_main.dart
-```
-
-Add `--dart-define=DEMO_FINISHED=true` to also log a finished workout for today. Use it on an emulator or a spare phone, not on your own data.
 
 See [docs/infra.md](docs/infra.md) for how data is stored.
 
