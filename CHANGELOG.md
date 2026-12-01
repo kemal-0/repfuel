@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- Changed primitive box style food marking on ai estimates to pins and spotlight.
+
 ## 1.0.1
 
 - First public release.

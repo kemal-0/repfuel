@@ -98,7 +98,7 @@ class _RevealPageState extends State<RevealPage> {
                 child: Center(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
-                    child: _PhotoWithBoxes(
+                    child: _PhotoWithPins(
                       key: ValueKey(photo),
                       file: widget.photos[photo],
                       info: _infos[photo],
@@ -150,8 +150,8 @@ class _RevealPageState extends State<RevealPage> {
   }
 }
 
-class _PhotoWithBoxes extends StatelessWidget {
-  const _PhotoWithBoxes({
+class _PhotoWithPins extends StatefulWidget {
+  const _PhotoWithPins({
     super.key,
     required this.file,
     required this.info,
@@ -167,9 +167,28 @@ class _PhotoWithBoxes extends StatelessWidget {
   final Color color;
 
   @override
+  State<_PhotoWithPins> createState() => _PhotoWithPinsState();
+}
+
+class _PhotoWithPinsState extends State<_PhotoWithPins>
+    with SingleTickerProviderStateMixin {
+  static const _move = Duration(milliseconds: 450);
+
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return FutureBuilder<ImageInfo>(
-      future: info,
+      future: widget.info,
       builder: (context, snapshot) {
         final info = snapshot.data;
         if (info == null) return const SizedBox.shrink();
@@ -178,59 +197,80 @@ class _PhotoWithBoxes extends StatelessWidget {
           aspectRatio: ratio,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              final h = constraints.maxHeight;
-              return Stack(
-                children: [
-                  Positioned.fill(child: Image.file(file, fit: BoxFit.fill)),
-                  for (final item in items)
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 300),
-                      left: item.box!.left * w,
-                      top: item.box!.top * h,
-                      width: item.box!.width * w,
-                      height: item.box!.height * h,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: item == active ? color : Colors.white38,
-                            width: item == active ? 3 : 1.5,
-                          ),
-                          color: item == active
-                              ? color.withValues(alpha: 0.12)
-                              : Colors.transparent,
+              final size = constraints.biggest;
+              Offset center(MealDraftItem item) => Offset(
+                (item.box!.left + item.box!.width / 2) * size.width,
+                (item.box!.top + item.box!.height / 2) * size.height,
+              );
+              final box = widget.active.box!;
+              final target = center(widget.active);
+              final spot = Rect.fromCenter(
+                center: target,
+                width: box.width * size.width,
+                height: box.height * size.height,
+              );
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.file(widget.file, fit: BoxFit.fill),
+                    ),
+                    Positioned.fill(
+                      child: TweenAnimationBuilder<Rect?>(
+                        tween: RectTween(end: spot),
+                        duration: _move,
+                        curve: Curves.easeOutCubic,
+                        builder: (context, rect, _) => CustomPaint(
+                          painter: _SpotlightPainter(rect ?? spot),
                         ),
-                        child: item == active
-                            ? Align(
-                                alignment: Alignment.topLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.all(4),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    item.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : null,
                       ),
                     ),
-                ],
+                    for (final item in widget.items)
+                      if (item != widget.active)
+                        Positioned(
+                          left: center(item).dx - 7,
+                          top: center(item).dy - 7,
+                          child: const _Dot(),
+                        ),
+                    TweenAnimationBuilder<Offset>(
+                      tween: Tween(end: target),
+                      duration: _move,
+                      curve: Curves.easeOutCubic,
+                      builder: (context, point, _) => Positioned(
+                        left: point.dx - _Pin.width / 2,
+                        top: point.dy - _Pin.height - 4,
+                        width: _Pin.width,
+                        height: _Pin.height + 44,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned(
+                              left: _Pin.width / 2 - 40,
+                              top: _Pin.height + 4 - 40,
+                              width: 80,
+                              height: 80,
+                              child: AnimatedBuilder(
+                                animation: _pulse,
+                                builder: (context, _) => CustomPaint(
+                                  painter: _PulsePainter(
+                                    _pulse.value,
+                                    widget.color,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _Pin(
+                              key: ValueKey(widget.active),
+                              emoji: widget.active.category?.emoji ?? '🍽️',
+                              color: widget.color,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               );
             },
           ),
@@ -238,6 +278,135 @@ class _PhotoWithBoxes extends StatelessWidget {
       },
     );
   }
+}
+
+class _SpotlightPainter extends CustomPainter {
+  const _SpotlightPainter(this.spot);
+
+  final Rect spot;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = (spot.longestSide / 2).clamp(40.0, size.longestSide) * 1.1;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Colors.transparent, Colors.transparent, Color(0xA6000000)],
+          stops: [0, 0.55, 1],
+        ).createShader(Rect.fromCircle(center: spot.center, radius: radius)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SpotlightPainter old) => old.spot != spot;
+}
+
+class _PulsePainter extends CustomPainter {
+  const _PulsePainter(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    canvas.drawCircle(
+      c,
+      6 + 30 * t,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = color.withValues(alpha: (1 - t) * 0.9),
+    );
+    canvas.drawCircle(c, 6, Paint()..color = Colors.white);
+    canvas.drawCircle(c, 4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_PulsePainter old) => old.t != t || old.color != color;
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 14,
+    height: 14,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Colors.white.withValues(alpha: 0.85),
+      border: Border.all(color: Colors.black26),
+      boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
+    ),
+  );
+}
+
+class _Pin extends StatelessWidget {
+  const _Pin({super.key, required this.emoji, required this.color});
+
+  static const width = 52.0;
+  static const height = 64.0;
+
+  final String emoji;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.elasticOut,
+      builder: (context, t, child) => Transform.scale(
+        scale: t,
+        alignment: Alignment.bottomCenter,
+        child: child,
+      ),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: CustomPaint(
+          painter: _PinPainter(color),
+          child: Align(
+            alignment: const Alignment(0, -0.4),
+            child: Text(emoji, style: const TextStyle(fontSize: 22)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PinPainter extends CustomPainter {
+  const _PinPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width / 2;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(r, h)
+      ..cubicTo(r - r * 0.35, h - r * 0.55, 0, r * 1.45, 0, r)
+      ..arcToPoint(Offset(size.width, r), radius: Radius.circular(r))
+      ..cubicTo(size.width, r * 1.45, r + r * 0.35, h - r * 0.55, r, h)
+      ..close();
+    canvas.drawShadow(path, Colors.black, 6, false);
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = Colors.white,
+    );
+    canvas.drawCircle(Offset(r, r), r - 7, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_PinPainter old) => old.color != color;
 }
 
 Future<ImageInfo> _resolve(File file) {
