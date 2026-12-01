@@ -184,7 +184,8 @@ MealResolution resolveMealItems(Object? raw, List<Food> foods) {
     final base = _number(entry['grams']);
     final food =
         byId[(_number(entry['food_id']))?.toInt()] ?? byKey[nameKey(name)];
-    final label = food?.displayName ?? (name.isEmpty ? 'An unknown food' : name);
+    final label =
+        food?.displayName ?? (name.isEmpty ? 'An unknown food' : name);
     if (base == null || base <= 0 || (food == null && name.isEmpty)) {
       skipped.add(label);
       continue;
@@ -267,8 +268,8 @@ FoodAssistantReply resolveFoodChanges(Object? raw, List<Food> foods) {
 
     final variant = _text(entry['variant']) ?? current?.variant;
     final name = parent?.name ?? _text(entry['name']) ?? current?.name;
-    final calories = _number(entry['calories_per_100g']) ??
-        current?.caloriesPer100g;
+    final calories =
+        _number(entry['calories_per_100g']) ?? current?.caloriesPer100g;
     if (name == null ||
         calories == null ||
         calories <= 0 ||
@@ -290,9 +291,12 @@ FoodAssistantReply resolveFoodChanges(Object? raw, List<Food> foods) {
           _number(entry['carbs_per_100g']) ?? current?.carbsPer100g ?? 0,
       fatPer100g: _number(entry['fat_per_100g']) ?? current?.fatPer100g ?? 0,
       source: current?.source ?? FoodSource.user,
-      basis: parent?.basis ??
+      basis:
+          parent?.basis ??
           current?.basis ??
-          (entry['is_liquid'] == true ? FoodBasis.millilitres : FoodBasis.grams),
+          (entry['is_liquid'] == true
+              ? FoodBasis.millilitres
+              : FoodBasis.grams),
       pieceSize: current?.pieceSize ?? parent?.pieceSize,
       micros: _micros(entry['micros']) ?? current?.micros,
       category: parent == null
@@ -361,8 +365,10 @@ class FoodAi {
   };
 
   static final Map<String, Object?> _category = {
-    'type': ['string', 'null'],
-    'enum': [...FoodCategory.wireNames, null],
+    'anyOf': [
+      {'type': 'string', 'enum': FoodCategory.wireNames},
+      {'type': 'null'},
+    ],
   };
 
   static const Map<String, Object?> _microsSchema = {
@@ -540,8 +546,7 @@ rules exactly and do nothing else.
 
   static String _reference(List<Food> foods) => foods
       .map(
-        (food) =>
-            '${food.id}|${food.displayName}|${food.category?.name ?? ''}',
+        (food) => '${food.id}|${food.displayName}|${food.category?.name ?? ''}',
       )
       .join('\n');
 
@@ -602,10 +607,7 @@ ${description.isEmpty ? '(none)' : description}
     return resolveMealItems(parsed['items'], foods);
   }
 
-  Future<FoodFill> fillFood({
-    required String name,
-    AiImage? photo,
-  }) async {
+  Future<FoodFill> fillFood({required String name, AiImage? photo}) async {
     final content = await _client.complete(
       system: _system,
       images: [?photo],
