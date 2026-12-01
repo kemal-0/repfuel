@@ -231,6 +231,7 @@ MealResolution resolveMealItems(Object? raw, List<Food> foods) {
         category: FoodCategory.parse(entry['category']),
         box: box,
         note: note,
+        addToFoods: true,
       ),
     );
   }
