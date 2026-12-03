@@ -9,6 +9,7 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/playful.dart';
+import 'package:custom_tracker/shared/widgets/weight_picker.dart';
 import 'package:flutter/material.dart';
 
 enum _Phase { lifting, resting, finished }
@@ -493,7 +494,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
           _Stepper(
             controller: _weight,
             label: 'Weight',
-            suffix: Units.weight.label,
+            weight: true,
             step: Units.weight.label == 'lb' ? 5 : 2.5,
           ),
           const SizedBox(height: 16),
@@ -570,24 +571,24 @@ class _WorkoutPageState extends State<WorkoutPage> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  _HeroStat('Total', workoutSpan(duration)),
+                  HeroStat('Total', workoutSpan(duration)),
                   const SizedBox(width: 12),
-                  _HeroStat('Working', workoutSpan(working)),
+                  HeroStat('Working', workoutSpan(working)),
                 ],
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _HeroStat('Resting', workoutSpan(rested)),
+                  HeroStat('Resting', workoutSpan(rested)),
                   const SizedBox(width: 12),
-                  _HeroStat('Sets', '$sets'),
+                  HeroStat('Sets', '$sets'),
                 ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        _SummaryRow('Duration', workoutSpan(duration)),
+        SummaryRow('Duration', workoutSpan(duration)),
         const SizedBox(height: 4),
         Text(
           durationComparison(duration, _history),
@@ -610,7 +611,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         if (_volumeOn && totals.isNotEmpty) ...[
           const Divider(height: 32),
           for (final kind in totals.keys)
-            _SummaryRow(
+            SummaryRow(
               totals.length == 1
                   ? 'Total volume'
                   : 'Total ${kind.label.toLowerCase()}',
@@ -642,8 +643,8 @@ class _HeroChip extends StatelessWidget {
   );
 }
 
-class _HeroStat extends StatelessWidget {
-  const _HeroStat(this.label, this.value);
+class HeroStat extends StatelessWidget {
+  const HeroStat(this.label, this.value, {super.key});
 
   final String label;
   final String value;
@@ -676,8 +677,8 @@ class _HeroStat extends StatelessWidget {
   }
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow(this.label, this.value);
+class SummaryRow extends StatelessWidget {
+  const SummaryRow(this.label, this.value, {super.key});
 
   final String label;
   final String value;
@@ -702,13 +703,13 @@ class _Stepper extends StatelessWidget {
     required this.controller,
     required this.label,
     required this.step,
-    this.suffix,
+    this.weight = false,
   });
 
   final TextEditingController controller;
   final String label;
   final double step;
-  final String? suffix;
+  final bool weight;
 
   void _shift(double delta) {
     final current = _parse(controller.text) ?? 0;
@@ -727,16 +728,25 @@ class _Stepper extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: TextField(
-            controller: controller,
-            textAlign: TextAlign.center,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: label,
-              suffixText: suffix,
-              border: const OutlineInputBorder(),
-            ),
-          ),
+          child: weight
+              ? WeightField(
+                  controller: controller,
+                  label: label,
+                  scale: WeightScale.lifting,
+                  textAlign: TextAlign.center,
+                  border: const OutlineInputBorder(),
+                )
+              : TextField(
+                  controller: controller,
+                  textAlign: TextAlign.center,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: label,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
         ),
         const SizedBox(width: 12),
         HoldButton(

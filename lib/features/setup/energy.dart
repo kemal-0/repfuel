@@ -32,7 +32,7 @@ int suggestedCalories({
   final tdee = bmr * activity.factor;
   final adjusted = switch (mode) {
     GoalMode.cut => tdee * 0.8,
-    GoalMode.maintain => tdee,
+    GoalMode.maintain || GoalMode.custom => tdee,
     GoalMode.bulk => tdee * 1.1,
   };
   return (adjusted / 10).round() * 10;

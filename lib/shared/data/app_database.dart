@@ -9,7 +9,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const _fileName = 'calory_tracker.db';
-  static const _version = 10;
+  static const _version = 11;
 
   Future<Database>? _opening;
 
@@ -103,7 +103,16 @@ class AppDatabase {
       protein_target INTEGER NOT NULL DEFAULT 0,
       mode TEXT NOT NULL DEFAULT 'maintain',
       tolerance INTEGER NOT NULL DEFAULT 5,
-      custom INTEGER NOT NULL DEFAULT 0
+      custom INTEGER NOT NULL DEFAULT 0,
+      range_below INTEGER NOT NULL DEFAULT 0,
+      range_above INTEGER NOT NULL DEFAULT 0
+    )
+  ''';
+
+  static const _swapsSchema = '''
+    CREATE TABLE IF NOT EXISTS day_swaps (
+      day TEXT PRIMARY KEY,
+      weekday INTEGER NOT NULL
     )
   ''';
 
@@ -204,6 +213,7 @@ class AppDatabase {
         name TEXT NOT NULL DEFAULT ''
       )
     ''',
+    _swapsSchema,
     ..._exerciseSchema,
     '''
       CREATE TABLE measurement_types (
@@ -317,6 +327,12 @@ class AppDatabase {
     if (oldVersion < 9) await migrateRound2(db);
     if (oldVersion < 10) {
       await _addColumn(db, 'exercise_defs', 'weight_step REAL');
+    }
+    if (oldVersion < 11) {
+      await db.execute(_swapsSchema);
+      for (final column in const ['range_below', 'range_above']) {
+        await _addColumn(db, 'day_goals', '$column INTEGER NOT NULL DEFAULT 0');
+      }
     }
   }
 

@@ -108,7 +108,7 @@ class BackupService {
 
   static final BackupService instance = BackupService._();
 
-  static const _formatVersion = 5;
+  static const _formatVersion = 6;
 
   final _db = AppDatabase.instance;
   final _settings = SettingsStore.instance;
@@ -582,6 +582,11 @@ class BackupService {
     }
     final tolerance = settings['goalTolerance'];
     if (tolerance is int) await _settings.setGoalTolerance(tolerance);
+    final below = settings['goalBelow'];
+    final above = settings['goalAbove'];
+    if (below is int && above is int) {
+      await _settings.setGoalRange(below, above);
+    }
     final volume = settings['volumeTracking'];
     if (volume is bool) await _settings.setVolumeTracking(volume);
     final meals = settings['mealNames'];
@@ -765,12 +770,15 @@ class BackupService {
   Future<Map<String, Object?>> _settingsPayload() async {
     final theme = ThemeController.instance;
     int minutes(TimeOfDay t) => t.hour * 60 + t.minute;
+    final (below, above) = await _settings.goalRange();
     return {
       'calorieTarget': await _settings.calorieTarget(),
       'proteinTarget': await _settings.proteinTarget(),
       'goalWeight': await _settings.goalWeight(),
       'goalMode': (await _settings.goalMode()).name,
       'goalTolerance': await _settings.goalTolerance(),
+      'goalBelow': below,
+      'goalAbove': above,
       'volumeTracking': await _settings.volumeTracking(),
       'mealNames': await _settings.mealNames(),
       'restDayCalories': await _settings.restDayCalories(),

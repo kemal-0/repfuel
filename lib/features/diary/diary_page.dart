@@ -521,9 +521,7 @@ class _DiaryPageState extends State<DiaryPage> {
                         child: CalorieBarChart(
                           endDate: _date,
                           caloriesByDay: _week,
-                          target: _goal.calories.toDouble(),
-                          mode: _goal.mode,
-                          tolerance: _goal.tolerance,
+                          goal: _goal,
                           goals: _weekGoals,
                         ),
                       ),

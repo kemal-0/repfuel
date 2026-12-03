@@ -4,17 +4,18 @@ The app runs only on the phone. It has no backend.
 
 ## Local storage
 
-SQLite database `calory_tracker.db`, schema version 10:
+SQLite database `calory_tracker.db`, schema version 11:
 
 | Tables | Holds |
 | --- | --- |
 | `foods` | Food database, per 100 g or ml, with category, cup weight, an optional local image and raw/cooked style variants (`parent_id`, `variant`) |
 | `entries` | Logged food, with a snapshot of its nutrition and where it came from (AI, preset) |
 | `presets`, `preset_items` | Saved meals |
-| `day_goals` | The target, mode and tolerance in force on each day, and whether that day was adjusted by hand |
+| `day_goals` | The target, mode, tolerance and custom range in force on each day, and whether that day was adjusted by hand |
 | `weights` | Weigh-ins |
 | `measurement_types`, `measurements` | Body measurements |
 | `program`, `program_days` | The weekly split |
+| `day_swaps` | Dates that follow another weekday of the split, from swapping days. Not in backups |
 | `exercise_defs`, `exercises`, `set_logs` | Exercise catalog, slots on each day, logged sets |
 | `workouts` | Each workout's start, end, rest time and whether it was saved |
 
@@ -31,7 +32,7 @@ Hit or miss for a day is derived from its entries and its `day_goals` row. A day
 
 Backups are manual files that you export and keep yourself. The app does not upload them anywhere.
 
-- Format 5 is a zip containing `data.json` and an `images/` folder.
+- Format 6 is a zip containing `data.json` and an `images/` folder.
 - You choose which data to include and an optional date range.
 - Android's automatic cloud backup is turned off, so the database only leaves the phone in a file you export.
 - Encryption is optional: AES-256-GCM with a PBKDF2 key from your passphrase.

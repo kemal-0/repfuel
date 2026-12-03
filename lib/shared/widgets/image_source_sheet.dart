@@ -8,9 +8,15 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
-enum _Source { camera, gallery, unsplash }
+enum _Source { camera, gallery, unsplash, remove }
 
-Future<String?> pickFoodImage(BuildContext context, {String query = ''}) async {
+const removedPhoto = '';
+
+Future<String?> pickFoodImage(
+  BuildContext context, {
+  String query = '',
+  bool removable = false,
+}) async {
   final hasKey =
       (await SettingsStore.instance.unsplashKey())?.isNotEmpty == true;
   if (!context.mounted) return null;
@@ -39,11 +45,18 @@ Future<String?> pickFoodImage(BuildContext context, {String query = ''}) async {
             enabled: hasKey,
             onTap: () => Navigator.of(context).pop(_Source.unsplash),
           ),
+          if (removable)
+            ListTile(
+              leading: const Icon(Icons.hide_image_outlined),
+              title: const Text('Remove photo'),
+              onTap: () => Navigator.of(context).pop(_Source.remove),
+            ),
         ],
       ),
     ),
   );
   if (source == null || !context.mounted) return null;
+  if (source == _Source.remove) return removedPhoto;
   if (source == _Source.unsplash) {
     return Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => UnsplashPickerPage(query: query)),

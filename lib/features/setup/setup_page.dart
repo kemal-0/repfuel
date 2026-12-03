@@ -11,8 +11,10 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:custom_tracker/shared/units.dart';
+import 'package:custom_tracker/shared/widgets/calorie_range_slider.dart';
 import 'package:custom_tracker/shared/widgets/playful.dart';
 import 'package:custom_tracker/shared/widgets/secret_controller.dart';
+import 'package:custom_tracker/shared/widgets/weight_picker.dart';
 import 'package:flutter/material.dart';
 
 String? validateCalorieTarget(String text) {
@@ -75,6 +77,8 @@ class _SetupPageState extends State<SetupPage> {
   Sex _sex = Sex.male;
   ActivityLevel _activity = ActivityLevel.moderate;
   GoalMode _mode = GoalMode.maintain;
+  int _below = defaultGoalMargin;
+  int _above = defaultGoalMargin;
   WeightUnit _weight = WeightUnit.kg;
   LengthUnit _length = LengthUnit.cm;
   AiProvider _provider = AiProvider.claude;
@@ -135,7 +139,7 @@ class _SetupPageState extends State<SetupPage> {
   bool get _goalsValid =>
       validateCalorieTarget(_target.text) == null &&
       validateProteinTarget(_protein.text) == null &&
-      validateTolerance(_tolerance.text) == null;
+      (_mode == GoalMode.custom || validateTolerance(_tolerance.text) == null);
 
   void _applySuggestion() {
     final bmr = _bmr;
@@ -218,7 +222,11 @@ class _SetupPageState extends State<SetupPage> {
     await _settings.setCalorieTarget(int.parse(_target.text.trim()));
     await _settings.setProteinTarget(int.tryParse(_protein.text.trim()) ?? 0);
     await _settings.setGoalMode(_mode);
-    await _settings.setGoalTolerance(int.parse(_tolerance.text.trim()));
+    if (_mode == GoalMode.custom) {
+      await _settings.setGoalRange(_below, _above);
+    } else {
+      await _settings.setGoalTolerance(int.parse(_tolerance.text.trim()));
+    }
     await _settings.setWeightUnit(_weight);
     await _settings.setLengthUnit(_length);
     final kg = _kg;
@@ -387,19 +395,13 @@ class _SetupPageState extends State<SetupPage> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: TextField(
+            child: WeightField(
               controller: _weightField,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Weight',
-                suffixText: _weight.label,
-                errorText: _attempted && _kg == null && !_bodyEmpty
-                    ? 'Check'
-                    : null,
-              ),
+              unit: _weight,
+              onChanged: () => setState(() {}),
+              errorText: _attempted && _kg == null && !_bodyEmpty
+                  ? 'Check'
+                  : null,
             ),
           ),
         ],
@@ -431,29 +433,30 @@ class _SetupPageState extends State<SetupPage> {
       children: [
         Text("What's the goal?", style: theme.textTheme.headlineMedium),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            for (final (mode, emoji) in const [
-              (GoalMode.cut, '🔥'),
-              (GoalMode.maintain, '⚖️'),
-              (GoalMode.bulk, '💪'),
-            ]) ...[
-              if (mode != GoalMode.cut) const SizedBox(width: 10),
-              Expanded(
-                child: _ChoiceCard(
-                  emoji: emoji,
-                  label: mode.label,
-                  selected: _mode == mode,
-                  vertical: true,
-                  onTap: () => setState(() {
-                    _mode = mode;
-                    _applySuggestion();
-                  }),
-                ),
-              ),
-            ],
-          ],
-        ),
+        for (final row in const [
+          [(GoalMode.cut, '🔥'), (GoalMode.maintain, '⚖️')],
+          [(GoalMode.bulk, '💪'), (GoalMode.custom, '🎚️')],
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              spacing: 10,
+              children: [
+                for (final (mode, emoji) in row)
+                  Expanded(
+                    child: _ChoiceCard(
+                      emoji: emoji,
+                      label: mode.label,
+                      selected: _mode == mode,
+                      onTap: () => setState(() {
+                        _mode = mode;
+                        _applySuggestion();
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         const SizedBox(height: 16),
         if (bmr != null)
           GradientCard(
@@ -505,23 +508,37 @@ class _SetupPageState extends State<SetupPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _tolerance,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Tolerance',
-                  suffixText: '%',
-                  errorText: _attempted
-                      ? validateTolerance(_tolerance.text)
-                      : null,
+            if (_mode != GoalMode.custom) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _tolerance,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Tolerance',
+                    suffixText: '%',
+                    errorText: _attempted
+                        ? validateTolerance(_tolerance.text)
+                        : null,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
+        if (_mode == GoalMode.custom && target != null && target >= 500) ...[
+          const SizedBox(height: 16),
+          CalorieRangeSlider(
+            target: target,
+            below: _below,
+            above: _above,
+            onChanged: (below, above) => setState(() {
+              _below = below;
+              _above = above;
+            }),
+          ),
+        ],
         if (target != null && tolerance != null) ...[
           const SizedBox(height: 12),
           Builder(
@@ -532,6 +549,8 @@ class _SetupPageState extends State<SetupPage> {
                   protein: 0,
                   mode: _mode,
                   tolerance: tolerance,
+                  below: _below,
+                  above: _above,
                 ),
               );
               return Text(
@@ -776,14 +795,12 @@ class _ChoiceCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.detail,
-    this.vertical = false,
   });
 
   final String emoji;
   final String label;
   final String? detail;
   final bool selected;
-  final bool vertical;
   final VoidCallback onTap;
 
   @override
@@ -792,20 +809,16 @@ class _ChoiceCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final content = [
       Text(emoji, style: const TextStyle(fontSize: 26)),
-      SizedBox(width: vertical ? 0 : 12, height: vertical ? 6 : 0),
-      if (vertical)
-        Text(label, style: theme.textTheme.titleSmall)
-      else
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: theme.textTheme.titleSmall),
-              if (detail != null)
-                Text(detail!, style: theme.textTheme.bodySmall),
-            ],
-          ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: theme.textTheme.titleSmall),
+            if (detail != null) Text(detail!, style: theme.textTheme.bodySmall),
+          ],
         ),
+      ),
     ];
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -824,7 +837,7 @@ class _ChoiceCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: vertical ? Column(children: content) : Row(children: content),
+          child: Row(children: content),
         ),
       ),
     );

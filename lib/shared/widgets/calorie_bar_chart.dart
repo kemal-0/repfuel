@@ -11,17 +11,13 @@ class CalorieBarChart extends StatelessWidget {
     super.key,
     required this.endDate,
     required this.caloriesByDay,
-    required this.target,
-    required this.mode,
-    required this.tolerance,
+    required this.goal,
     this.goals = const {},
   });
 
   final DateTime endDate;
   final Map<String, double> caloriesByDay;
-  final double target;
-  final GoalMode mode;
-  final int tolerance;
+  final DayGoal goal;
   final Map<String, DayGoal> goals;
 
   @override
@@ -38,14 +34,13 @@ class CalorieBarChart extends StatelessWidget {
     );
 
     Color barColor(int index) {
-      final goal = goals[dayKey(days[index])];
-      final dayTarget = goal?.calories.toDouble() ?? target;
-      final limit = dayTarget * (1 + (goal?.tolerance ?? tolerance) / 100);
-      final isOver =
-          (goal?.mode ?? mode) != GoalMode.bulk && values[index] > limit;
+      final dayGoal = goals[dayKey(days[index])] ?? goal;
+      final (_, limit) = goalRange(dayGoal);
+      final isOver = dayGoal.mode != GoalMode.bulk && values[index] > limit;
       return isOver ? colors.error : colors.primary;
     }
 
+    final target = goal.calories.toDouble();
     var peak = target;
     for (final value in values) {
       if (value > peak) peak = value;

@@ -40,7 +40,7 @@ The app checks GitHub for a new release once a day and offers the download link.
 - Rate your day, and turn a pasted split into a program.
 
 **Goals**
-- Calorie and protein targets with cut, maintain or bulk, and a suggested target from your height, weight, age and activity.
+- Calorie and protein targets with cut, maintain, bulk or your own calorie range, and a suggested target from your height, weight, age and activity.
 - Adjust the target for a single day, or set a lower one for rest days.
 - Calendar marks, goal and logging streaks, and small celebrations when you hit a target.
 
@@ -49,7 +49,8 @@ The app checks GitHub for a new release once a day and offers the download link.
 - Guided workouts with a rest timer, hold-to-repeat buttons and suggested weights for each exercise.
 - A summary when you finish: time, rest, volume and how it compares to the same workout on average. Save it or discard it.
 - Shows over the lock screen during a workout.
-- History per exercise, with edit and delete.
+- Swap two days for one week without touching your split.
+- Every past workout, and history per exercise with edit and delete.
 
 **Tracking and data**
 - Weight trend with a goal date, plus body measurements.

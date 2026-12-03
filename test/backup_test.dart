@@ -239,7 +239,7 @@ void main() {
 
   test('export contains only ticked sections', () async {
     final data = dataOf(await export({BackupSection.weights}));
-    expect(data['format'], 5);
+    expect(data['format'], 6);
     expect(data['weights'], hasLength(2));
     expect(data.containsKey('entries'), isFalse);
     expect(data.containsKey('foods'), isFalse);

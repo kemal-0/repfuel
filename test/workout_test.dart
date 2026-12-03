@@ -9,6 +9,9 @@ import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+void enterWeight(WidgetTester tester, Finder field, String text) =>
+    tester.widget<TextField>(field).controller!.text = text;
+
 void main() {
   final repository = TrainingRepository(AppDatabase.instance);
 
@@ -292,7 +295,7 @@ void main() {
       expect(find.textContaining('Enter the weight'), findsOneWidget);
 
       final fields = find.byType(TextField);
-      await tester.enterText(fields.at(0), '60');
+      enterWeight(tester, fields.at(0), '60');
       await tester.enterText(fields.at(1), '10');
       await tester.tap(find.text('Done set'));
       await settle(tester);

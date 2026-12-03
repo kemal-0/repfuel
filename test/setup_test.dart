@@ -13,6 +13,9 @@ import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+void enterWeight(WidgetTester tester, Finder field, String text) =>
+    tester.widget<TextField>(field).controller!.text = text;
+
 void main() {
   final settings = SettingsStore.instance;
 
@@ -165,7 +168,7 @@ void main() {
       await tap(tester, "Let's go");
       await tester.enterText(find.byType(TextField).at(0), '30');
       await tester.enterText(find.byType(TextField).at(1), '180');
-      await tester.enterText(find.byType(TextField).at(2), '80');
+      enterWeight(tester, find.byType(TextField).at(2), '80');
       await tap(tester, 'Mostly sitting');
       await tap(tester, 'Next');
 

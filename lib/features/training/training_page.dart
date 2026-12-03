@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:custom_tracker/app/active_tab.dart';
+import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/features/training/day_edit_page.dart';
 import 'package:custom_tracker/features/training/exercise_history_page.dart';
 import 'package:custom_tracker/features/training/measurements_page.dart';
+import 'package:custom_tracker/features/training/past_workouts_page.dart';
 import 'package:custom_tracker/features/training/split_import_page.dart';
 import 'package:custom_tracker/features/training/workout_page.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
@@ -27,12 +29,21 @@ class _TrainingPageState extends State<TrainingPage> {
 
   Program _program = const Program(name: 'My split');
   List<ProgramDay> _days = const [];
+  List<ProgramDay> _week = const [];
   Map<int, int> _loggedToday = const {};
   bool _resumable = false;
   bool _finishedToday = false;
   bool _loading = true;
 
   int get _today => DateTime.now().weekday;
+
+  DateTime _dateOf(int weekday) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day - now.weekday + weekday);
+  }
+
+  bool _isSwapped(ProgramDay day) =>
+      _days.any((d) => d.id == day.id && d.weekday != day.weekday);
 
   void _onTabChanged() {
     if (activeTab.value == trainingTab) _load();
@@ -54,6 +65,7 @@ class _TrainingPageState extends State<TrainingPage> {
   Future<void> _load() async {
     final program = await _repository.program();
     final days = await _repository.days();
+    final week = await _repository.schedule(_dateOf(1));
     final logged = await _repository.loggedOn(DateTime.now());
     final active = await _repository.activeWorkout();
     final finishedDay = await SettingsStore.instance.workoutFinishedDay();
@@ -62,6 +74,7 @@ class _TrainingPageState extends State<TrainingPage> {
     setState(() {
       _program = program;
       _days = days;
+      _week = week;
       _loggedToday = logged;
       _resumable = active != null && active.day == dayKey(DateTime.now());
       _finishedToday = finishedDay == dayKey(DateTime.now());
@@ -143,7 +156,7 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   ProgramDay? get _todayDay {
-    for (final day in _days) {
+    for (final day in _week) {
       if (day.weekday == _today && day.exercises.isNotEmpty) return day;
     }
     return null;
@@ -213,6 +226,82 @@ class _TrainingPageState extends State<TrainingPage> {
     await _load();
   }
 
+  Future<void> _swapDay(ProgramDay day) async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                'Swap ${day.label} with',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              subtitle: const Text(
+                'Only this week. Your split stays the same.',
+              ),
+            ),
+            for (final other in _week)
+              if (other.weekday != day.weekday)
+                ListTile(
+                  leading: Text(
+                    other.isRest ? '😴' : '🏋️',
+                    style: const TextStyle(fontSize: 22),
+                  ),
+                  title: Text(
+                    other.weekday == _today
+                        ? '${other.label} (today)'
+                        : other.label,
+                  ),
+                  subtitle: Text(other.isRest ? 'Rest' : other.displayName),
+                  onTap: () => Navigator.of(context).pop(other.weekday),
+                ),
+            if (_week.any(_isSwapped))
+              ListTile(
+                leading: const Icon(Icons.undo),
+                title: const Text('Undo all swaps this week'),
+                onTap: () => Navigator.of(context).pop(0),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    final touchesToday = choice == 0
+        ? _week.any((d) => d.weekday == _today && _isSwapped(d))
+        : choice == _today || day.weekday == _today;
+    if (touchesToday && (_resumable || _finishedToday)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              _resumable
+                  ? "Finish or discard today's workout first"
+                  : "Today's workout is already done",
+            ),
+          ),
+        );
+      return;
+    }
+    if (choice == 0) {
+      await _repository.clearSwaps(_dateOf(1), _dateOf(7));
+    } else {
+      await _repository.swapDays(_dateOf(day.weekday), _dateOf(choice));
+    }
+    final diary = DiaryRepository(AppDatabase.instance);
+    for (var weekday = _today; weekday <= 7; weekday++) {
+      await diary.refreshGoal(_dateOf(weekday), create: weekday == _today);
+    }
+    SettingsStore.instance.notifyChanged();
+    await _load();
+  }
+
   Future<void> _editDay(ProgramDay day) async {
     await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => DayEditPage(day: day)));
@@ -230,6 +319,16 @@ class _TrainingPageState extends State<TrainingPage> {
         centerTitle: true,
         backgroundColor: theme.colorScheme.surface,
         actions: [
+          IconButton(
+            tooltip: 'Past workouts',
+            icon: const Icon(Icons.history),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PastWorkoutsPage()),
+              );
+              await _load();
+            },
+          ),
           IconButton(
             tooltip: 'Measurements',
             icon: const Icon(Icons.straighten),
@@ -300,7 +399,7 @@ class _TrainingPageState extends State<TrainingPage> {
                     child: _buildTodayHero(_todayDay!),
                   ),
                 const Divider(height: 24),
-                ..._days.map(_buildDay),
+                ..._week.map(_buildDay),
               ],
             ),
     );
@@ -370,6 +469,7 @@ class _TrainingPageState extends State<TrainingPage> {
     final isToday = day.weekday == _today;
 
     return ExpansionTile(
+      key: ValueKey(day.weekday),
       initiallyExpanded: isToday,
       shape: const Border(),
       collapsedShape: const Border(),
@@ -396,11 +496,28 @@ class _TrainingPageState extends State<TrainingPage> {
           ),
         ],
       ),
-      subtitle: day.isRest ? null : Text('${day.exercises.length} exercises'),
-      trailing: IconButton(
-        icon: const Icon(Icons.tune),
-        tooltip: 'Edit day',
-        onPressed: () => _editDay(day),
+      subtitle: day.isRest && !_isSwapped(day)
+          ? null
+          : Text(
+              [
+                if (!day.isRest) '${day.exercises.length} exercises',
+                if (_isSwapped(day)) 'Swapped this week',
+              ].join('  ·  '),
+            ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.swap_vert),
+            tooltip: 'Swap day',
+            onPressed: () => _swapDay(day),
+          ),
+          IconButton(
+            icon: const Icon(Icons.tune),
+            tooltip: 'Edit day',
+            onPressed: () => _editDay(_days.firstWhere((d) => d.id == day.id)),
+          ),
+        ],
       ),
       children: [
         if (day.exercises.isEmpty)

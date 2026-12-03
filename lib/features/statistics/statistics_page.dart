@@ -16,6 +16,7 @@ import 'package:custom_tracker/shared/widgets/macro_split.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
 import 'package:custom_tracker/shared/widgets/search_picker.dart';
 import 'package:custom_tracker/shared/widgets/weight_chart.dart';
+import 'package:custom_tracker/shared/widgets/weight_picker.dart';
 import 'package:flutter/material.dart';
 
 enum StatsRange {
@@ -222,43 +223,15 @@ class _StatisticsPageState extends State<StatisticsPage> {
   Future<void> _logWeight() async {
     final latest = await _weights.latest();
     if (!mounted) return;
-    final controller = TextEditingController(
-      text: latest == null ? '' : Units.fromKg(latest.kg).toStringAsFixed(1),
+    final value = await showWeightPicker(
+      context,
+      title: "Today's weight",
+      initial: latest == null ? null : roundWeight(Units.fromKg(latest.kg)),
     );
-    final kg = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Today's weight"),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: 'Weight',
-            suffixText: Units.weight.label,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = double.tryParse(
-                controller.text.replaceAll(',', '.'),
-              );
-              if (value == null || value <= 0) return;
-              if (Units.toKg(value) > 500) return;
-              Navigator.of(context).pop(Units.toKg(value));
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    if (value == null) return;
+    await _weights.log(
+      WeightEntry(kg: Units.toKg(value), loggedAt: DateTime.now()),
     );
-    if (kg == null) return;
-    await _weights.log(WeightEntry(kg: kg, loggedAt: DateTime.now()));
     await _load();
   }
 

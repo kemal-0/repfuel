@@ -3,6 +3,7 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_format.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:custom_tracker/shared/units.dart';
+import 'package:custom_tracker/shared/widgets/weight_picker.dart';
 import 'package:flutter/material.dart';
 
 class WeightHistoryPage extends StatefulWidget {
@@ -34,43 +35,13 @@ class _WeightHistoryPageState extends State<WeightHistoryPage> {
   }
 
   Future<void> _edit(WeightEntry entry) async {
-    final controller = TextEditingController(
-      text: Units.fromKg(entry.kg).toStringAsFixed(1),
+    final value = await showWeightPicker(
+      context,
+      title: formatDay(entry.loggedAt),
+      initial: roundWeight(Units.fromKg(entry.kg)),
     );
-    final kg = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(formatDay(entry.loggedAt)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
-            labelText: 'Weight',
-            suffixText: Units.weight.label,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = double.tryParse(
-                controller.text.replaceAll(',', '.'),
-              );
-              if (value == null || value <= 0) return;
-              if (Units.toKg(value) > 500) return;
-              Navigator.of(context).pop(Units.toKg(value));
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (kg == null || entry.id == null) return;
-    await _repository.update(entry.id!, kg);
+    if (value == null || entry.id == null) return;
+    await _repository.update(entry.id!, Units.toKg(value));
     await _load();
   }
 

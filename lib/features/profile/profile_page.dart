@@ -17,8 +17,10 @@ import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/notifications.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:custom_tracker/shared/widgets/calorie_range_slider.dart';
 import 'package:custom_tracker/shared/widgets/image_source_sheet.dart';
 import 'package:custom_tracker/shared/widgets/secret_controller.dart';
+import 'package:custom_tracker/shared/widgets/weight_picker.dart';
 import 'package:flutter/material.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -44,6 +46,8 @@ class _ProfilePageState extends State<ProfilePage> {
   final _unsplashController = SecretController();
 
   GoalMode _goalMode = GoalMode.maintain;
+  int _below = defaultGoalMargin;
+  int _above = defaultGoalMargin;
   bool _volumeTracking = true;
   bool _fullScreenAlert = false;
   String? _targetError;
@@ -96,6 +100,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final goal = await _settings.goalWeight();
     final goalMode = await _settings.goalMode();
     final tolerance = await _settings.goalTolerance();
+    final (below, above) = await _settings.goalRange();
     final volumeTracking = await _settings.volumeTracking();
     final fullScreenAlert = await _settings.fullScreenRestAlert();
     final provider = await _settings.aiProvider();
@@ -117,6 +122,8 @@ class _ProfilePageState extends State<ProfilePage> {
           ? ''
           : Units.fromKg(goal).toStringAsFixed(1);
       _goalMode = goalMode;
+      _below = below;
+      _above = above;
       _toleranceController.text = tolerance.toString();
       _volumeTracking = volumeTracking;
       _fullScreenAlert = fullScreenAlert;
@@ -212,6 +219,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_goalError == null) await _settings.setGoalWeight(goalKg);
     if (_toleranceError == null) await _settings.setGoalTolerance(tolerance!);
     if (_restError == null) await _settings.setRestDayCalories(rest);
+    await _settings.setGoalRange(_below, _above);
     await _settings.setGoalMode(_goalMode);
     await DiaryRepository(AppDatabase.instance).refreshGoal(DateTime.now());
   }
@@ -431,24 +439,26 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    TextField(
+                    WeightField(
                       controller: _goalController,
-                      onChanged: (_) => _scheduleGoals(),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: 'Goal weight (optional)',
-                        errorText: _goalError,
-                        suffixText: Units.weight.label,
-                        border: const OutlineInputBorder(),
-                      ),
+                      label: 'Goal weight (optional)',
+                      onChanged: _scheduleGoals,
+                      errorText: _goalError,
+                      border: const OutlineInputBorder(),
+                      clearable: true,
                     ),
                     const SizedBox(height: 16),
                     SegmentedButton<GoalMode>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
                       segments: [
                         for (final mode in GoalMode.values)
-                          ButtonSegment(value: mode, label: Text(mode.label)),
+                          ButtonSegment(
+                            value: mode,
+                            label: FittedBox(child: Text(mode.label)),
+                          ),
                       ],
                       selected: {_goalMode},
                       onSelectionChanged: (selection) {
@@ -457,27 +467,42 @@ class _ProfilePageState extends State<ProfilePage> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    TextField(
-                      controller: _toleranceController,
-                      onChanged: (_) {
-                        setState(() {});
-                        _scheduleGoals();
-                      },
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Calorie tolerance',
-                        helperText:
-                            'How far from the target still counts as met',
-                        errorText: _toleranceError,
-                        suffixText: '%',
-                        border: const OutlineInputBorder(),
+                    if (_goalMode != GoalMode.custom)
+                      TextField(
+                        controller: _toleranceController,
+                        onChanged: (_) {
+                          setState(() {});
+                          _scheduleGoals();
+                        },
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Calorie tolerance',
+                          helperText:
+                              'How far from the target still counts as met',
+                          errorText: _toleranceError,
+                          suffixText: '%',
+                          border: const OutlineInputBorder(),
+                        ),
+                      )
+                    else if (int.tryParse(_targetController.text.trim())
+                        case final target? when target >= 500)
+                      CalorieRangeSlider(
+                        target: target,
+                        below: _below,
+                        above: _above,
+                        onChanged: (below, above) => setState(() {
+                          _below = below;
+                          _above = above;
+                        }),
+                        onChangeEnd: _scheduleGoals,
                       ),
-                    ),
                     const SizedBox(height: 12),
                     _GoalRange(
                       target: int.tryParse(_targetController.text.trim()),
                       tolerance: int.tryParse(_toleranceController.text.trim()),
                       mode: _goalMode,
+                      below: _below,
+                      above: _above,
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -787,10 +812,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                const _Section(
-                  title: 'Updates',
-                  children: [UpdatesSection()],
-                ),
+                const _Section(title: 'Updates', children: [UpdatesSection()]),
                 const SizedBox(height: 16),
                 ListTile(
                   leading: const Icon(Icons.explore_outlined),
@@ -809,18 +831,29 @@ class _GoalRange extends StatelessWidget {
     required this.target,
     required this.tolerance,
     required this.mode,
+    required this.below,
+    required this.above,
   });
 
   final int? target;
   final int? tolerance;
   final GoalMode mode;
+  final int below;
+  final int above;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (target == null || tolerance == null) return const SizedBox.shrink();
     final (low, high) = goalRange(
-      DayGoal(calories: target!, protein: 0, mode: mode, tolerance: tolerance!),
+      DayGoal(
+        calories: target!,
+        protein: 0,
+        mode: mode,
+        tolerance: tolerance!,
+        below: below,
+        above: above,
+      ),
     );
     return Container(
       padding: const EdgeInsets.all(12),
@@ -845,7 +878,7 @@ class _GoalRange extends StatelessWidget {
                     text: switch (mode) {
                       GoalMode.cut => '. Under target is fine while cutting.',
                       GoalMode.bulk => '. Over target is fine while bulking.',
-                      GoalMode.maintain => '.',
+                      GoalMode.maintain || GoalMode.custom => '.',
                     },
                   ),
                 ],

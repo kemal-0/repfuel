@@ -5,7 +5,8 @@ import 'package:custom_tracker/shared/day_key.dart';
 enum GoalMode {
   cut('Cut'),
   maintain('Maintain'),
-  bulk('Bulk');
+  bulk('Bulk'),
+  custom('Custom');
 
   const GoalMode(this.label);
 
@@ -21,6 +22,7 @@ enum GoalResult { hit, near, miss }
 
 const cutFloor = 0.6;
 const bulkCeiling = 1.5;
+const defaultGoalMargin = 150;
 
 int currentStreak(Set<String> days, DateTime today) {
   var day = DateTime(today.year, today.month, today.day);
@@ -58,6 +60,8 @@ class DayGoal {
     required this.protein,
     required this.mode,
     required this.tolerance,
+    this.below = 0,
+    this.above = 0,
     this.custom = false,
   });
 
@@ -66,6 +70,8 @@ class DayGoal {
   final int protein;
   final GoalMode mode;
   final int tolerance;
+  final int below;
+  final int above;
 }
 
 (double, double) goalRange(DayGoal goal) {
@@ -74,6 +80,10 @@ class DayGoal {
     GoalMode.cut => (goal.calories * cutFloor, goal.calories + band),
     GoalMode.maintain => (goal.calories - band, goal.calories + band),
     GoalMode.bulk => (goal.calories - band, goal.calories * bulkCeiling),
+    GoalMode.custom => (
+      math.max(0.0, (goal.calories - goal.below).toDouble()),
+      (goal.calories + goal.above).toDouble(),
+    ),
   };
 }
 

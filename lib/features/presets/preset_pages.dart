@@ -324,8 +324,13 @@ class _PresetEditPageState extends State<PresetEditPage> {
   }
 
   Future<void> _pickImage() async {
-    final name = await pickFoodImage(context, query: _name.text);
-    if (name != null && mounted) setState(() => _image = name);
+    final name = await pickFoodImage(
+      context,
+      query: _name.text,
+      removable: _image != null,
+    );
+    if (name == null || !mounted) return;
+    setState(() => _image = name == removedPhoto ? null : name);
   }
 
   Future<void> _edit(int index) async {
@@ -349,6 +354,8 @@ class _PresetEditPageState extends State<PresetEditPage> {
         items: _items,
       ),
     );
+    final old = widget.preset?.imagePath;
+    if (old != _image) await FoodImages.delete(old);
     if (mounted) Navigator.of(context).pop(true);
   }
 

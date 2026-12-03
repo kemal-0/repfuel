@@ -3,6 +3,7 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:custom_tracker/shared/units.dart';
 import 'package:custom_tracker/shared/widgets/progress_chart.dart';
+import 'package:custom_tracker/shared/widgets/weight_picker.dart';
 import 'package:flutter/material.dart';
 
 class ExerciseHistoryPage extends StatefulWidget {
@@ -414,16 +415,10 @@ class _EditSessionSheetState extends State<_EditSessionSheet> {
                   ),
                   if (weighted) ...[
                     Expanded(
-                      child: TextField(
+                      child: WeightField(
                         controller: _rows[i].$1,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: InputDecoration(
-                          labelText: 'Weight',
-                          suffixText: Units.weight.label,
-                          isDense: true,
-                        ),
+                        scale: WeightScale.lifting,
+                        dense: true,
                       ),
                     ),
                     const SizedBox(width: 8),

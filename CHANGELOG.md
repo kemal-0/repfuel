@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Swap two workout days for this week only. Your split stays the same.
+- See all your past workouts, with times, sets and volume.
+- New Custom goal: set the calorie range that counts as met with a slider.
+- Pick weights on a scroll wheel, or tap the number to type.
+- Remove the photo from a food or preset.
+- The food widget now uses your rest day target on rest days.
+
 ## 1.0.3
 
 - Fixed updates failing to install over 1.0.1.

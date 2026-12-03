@@ -167,9 +167,11 @@ class DiaryRepository {
   static Future<bool> isRestDay(DatabaseExecutor db, DateTime day) async {
     final rows = await db.rawQuery(
       'SELECT COUNT(*) AS total, '
-      'SUM(CASE WHEN d.weekday = ? THEN 1 ELSE 0 END) AS today '
+      'SUM(CASE WHEN d.weekday = COALESCE('
+      '(SELECT weekday FROM day_swaps WHERE day = ?), ?) '
+      'THEN 1 ELSE 0 END) AS today '
       'FROM exercises e JOIN program_days d ON d.id = e.day_id',
-      [day.weekday],
+      [dayKey(day), day.weekday],
     );
     final total = (rows.first['total'] as int?) ?? 0;
     final today = (rows.first['today'] as int?) ?? 0;
@@ -185,12 +187,15 @@ class DiaryRepository {
     final calories = rest != null && await isRestDay(db, day)
         ? rest
         : await settings.calorieTarget();
+    final (below, above) = await settings.goalRange();
     return {
       'day': dayKey(day),
       'calorie_target': calories,
       'protein_target': await settings.proteinTarget(),
       'mode': (await settings.goalMode()).name,
       'tolerance': await settings.goalTolerance(),
+      'range_below': below,
+      'range_above': above,
       'custom': 0,
     };
   }
@@ -203,7 +208,17 @@ class DiaryRepository {
     );
   }
 
-  Future<void> refreshGoal(DateTime day) async {
+  static DayGoal _goal(Map<String, Object?> row) => DayGoal(
+    calories: row['calorie_target'] as int,
+    protein: row['protein_target'] as int,
+    mode: GoalMode.parse(row['mode']),
+    tolerance: row['tolerance'] as int,
+    below: row['range_below'] as int,
+    above: row['range_above'] as int,
+    custom: row['custom'] == 1,
+  );
+
+  Future<void> refreshGoal(DateTime day, {bool create = true}) async {
     final db = await _source.database;
     final row = await goalRow(db, day);
     final updated = await db.update(
@@ -212,7 +227,7 @@ class DiaryRepository {
       where: 'day = ? AND custom = 0',
       whereArgs: [dayKey(day)],
     );
-    if (updated == 0) {
+    if (updated == 0 && create) {
       await db.insert(
         'day_goals',
         row,
@@ -249,13 +264,7 @@ class DiaryRepository {
     final stamped = (await goalsBetween(day, day))[dayKey(day)];
     if (stamped != null) return stamped;
     final db = await _source.database;
-    final row = await goalRow(db, day);
-    return DayGoal(
-      calories: row['calorie_target'] as int,
-      protein: row['protein_target'] as int,
-      mode: GoalMode.parse(row['mode']),
-      tolerance: row['tolerance'] as int,
-    );
+    return _goal(await goalRow(db, day));
   }
 
   Future<void> updateTime(int entryId, DateTime at) async {
@@ -468,16 +477,7 @@ class DiaryRepository {
       where: 'day BETWEEN ? AND ?',
       whereArgs: [dayKey(from), dayKey(to)],
     );
-    return {
-      for (final row in rows)
-        row['day'] as String: DayGoal(
-          calories: row['calorie_target'] as int,
-          protein: row['protein_target'] as int,
-          mode: GoalMode.parse(row['mode']),
-          tolerance: row['tolerance'] as int,
-          custom: row['custom'] == 1,
-        ),
-    };
+    return {for (final row in rows) row['day'] as String: _goal(row)};
   }
 
   Future<int> daysLoggedBetween(DateTime from, DateTime to) async {
@@ -532,11 +532,14 @@ class DiaryRepository {
     final settings = SettingsStore.instance;
     final totals = await totalsByDay(from, to);
     final goals = await goalsBetween(from, to);
+    final (below, above) = await settings.goalRange();
     final fallback = DayGoal(
       calories: await settings.calorieTarget(),
       protein: await settings.proteinTarget(),
       mode: await settings.goalMode(),
       tolerance: await settings.goalTolerance(),
+      below: below,
+      above: above,
     );
     final today = dayKey(DateTime.now());
     return {

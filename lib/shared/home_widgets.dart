@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:custom_tracker/features/diary/data/diary_repository.dart';
 import 'package:custom_tracker/features/training/data/training_repository.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
-import 'package:custom_tracker/shared/data/settings_store.dart';
 import 'package:custom_tracker/shared/day_key.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -145,7 +144,7 @@ class HomeWidgets {
   static Future<void> sync() async {
     try {
       final now = DateTime.now();
-      final days = await _training.days();
+      final days = await _training.schedule(now);
       for (var weekday = 1; weekday <= 7; weekday++) {
         final day = days.where((d) => d.weekday == weekday).firstOrNull;
         final workout = workoutWidgetText(day, weekday);
@@ -163,20 +162,21 @@ class HomeWidgets {
         );
       }
       final totals = await _diary.totalsForDay(now);
-      final settings = SettingsStore.instance;
-      final calorieTarget = await settings.calorieTarget();
-      final proteinTarget = await settings.proteinTarget();
+      final goal = await _diary.goalFor(now);
+      final next = await _diary.goalFor(
+        DateTime(now.year, now.month, now.day + 1),
+      );
       final diet = dietWidgetText(
         calories: totals.calories,
         protein: totals.protein,
-        calorieTarget: calorieTarget,
-        proteinTarget: proteinTarget,
+        calorieTarget: goal.calories,
+        proteinTarget: goal.protein,
       );
       final empty = dietWidgetText(
         calories: 0,
         protein: 0,
-        calorieTarget: calorieTarget,
-        proteinTarget: proteinTarget,
+        calorieTarget: next.calories,
+        proteinTarget: next.protein,
       );
       await HomeWidget.saveWidgetData('diet_day', dayKey(now));
       await _saveDiet('', diet);

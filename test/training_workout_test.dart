@@ -8,6 +8,9 @@ import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+void enterWeight(WidgetTester tester, Finder field, String text) =>
+    tester.widget<TextField>(field).controller!.text = text;
+
 void main() {
   final repository = TrainingRepository(AppDatabase.instance);
 
@@ -314,7 +317,7 @@ void main() {
     ) async {
       final day = await real(tester, () => plan(['Bench']));
       await open(tester, day);
-      await tester.enterText(find.byType(TextField).at(0), '60');
+      enterWeight(tester, find.byType(TextField).at(0), '60');
       await tester.enterText(find.byType(TextField).at(1), '10');
       await tester.tap(find.text('Done set'));
       await settle(tester);
@@ -349,7 +352,7 @@ void main() {
     testWidgets('Discard deletes the workout and its sets', (tester) async {
       final day = await real(tester, () => plan(['Bench']));
       await open(tester, day);
-      await tester.enterText(find.byType(TextField).at(0), '60');
+      enterWeight(tester, find.byType(TextField).at(0), '60');
       await tester.enterText(find.byType(TextField).at(1), '10');
       await tester.tap(find.text('Done set'));
       await settle(tester);
@@ -373,7 +376,7 @@ void main() {
     testWidgets('leaving mid-workout keeps it resumable', (tester) async {
       final day = await real(tester, () => plan(['Bench']));
       await open(tester, day);
-      await tester.enterText(find.byType(TextField).at(0), '60');
+      enterWeight(tester, find.byType(TextField).at(0), '60');
       await tester.enterText(find.byType(TextField).at(1), '10');
       await tester.tap(find.text('Done set'));
       await settle(tester);

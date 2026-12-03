@@ -150,6 +150,9 @@ class ProgramDay {
   final String name;
   final List<Exercise> exercises;
 
+  ProgramDay on(int weekday) =>
+      ProgramDay(id: id, weekday: weekday, name: name, exercises: exercises);
+
   bool get isRest => exercises.isEmpty;
   String get label => weekdayNames[weekday - 1];
   String get displayName => name.trim().isNotEmpty
@@ -200,6 +203,39 @@ class Workout {
   final DateTime? endedAt;
   final int restSeconds;
   final bool saved;
+}
+
+class PastWorkout {
+  const PastWorkout({
+    required this.day,
+    required this.exercises,
+    required this.sets,
+    this.workout,
+  });
+
+  final DateTime day;
+  final int exercises;
+  final int sets;
+  final Workout? workout;
+
+  String get name => workout?.name ?? 'Logged sets';
+
+  Duration? get duration {
+    final ended = workout?.endedAt;
+    return ended?.difference(workout!.startedAt);
+  }
+}
+
+class PastExercise {
+  const PastExercise({
+    required this.name,
+    required this.kind,
+    required this.session,
+  });
+
+  final String name;
+  final ExerciseKind kind;
+  final SessionLog session;
 }
 
 class DurationHistory {
@@ -302,6 +338,143 @@ class TrainingRepository {
           ),
         )
         .toList();
+  }
+
+  Future<List<ProgramDay>> schedule(DateTime from) async {
+    final plan = {for (final day in await days()) day.weekday: day};
+    final dates = [
+      for (var i = 0; i < 7; i++) DateTime(from.year, from.month, from.day + i),
+    ];
+    final db = await _source.database;
+    final rows = await db.query(
+      'day_swaps',
+      where: 'day BETWEEN ? AND ?',
+      whereArgs: [dayKey(dates.first), dayKey(dates.last)],
+    );
+    final swaps = {
+      for (final row in rows) row['day'] as String: row['weekday'] as int,
+    };
+    return [
+      for (final date in dates)
+        ?plan[swaps[dayKey(date)] ?? date.weekday]?.on(date.weekday),
+    ];
+  }
+
+  Future<void> swapDays(DateTime a, DateTime b) async {
+    final db = await _source.database;
+    await db.transaction((txn) async {
+      Future<int> planned(DateTime day) async {
+        final rows = await txn.query(
+          'day_swaps',
+          where: 'day = ?',
+          whereArgs: [dayKey(day)],
+        );
+        return rows.firstOrNull?['weekday'] as int? ?? day.weekday;
+      }
+
+      final first = await planned(a);
+      final second = await planned(b);
+      for (final (day, weekday) in [(a, second), (b, first)]) {
+        await txn.delete(
+          'day_swaps',
+          where: 'day = ?',
+          whereArgs: [dayKey(day)],
+        );
+        if (weekday == day.weekday) continue;
+        await txn.insert('day_swaps', {'day': dayKey(day), 'weekday': weekday});
+      }
+    });
+  }
+
+  Future<void> clearSwaps(DateTime from, DateTime to) async {
+    final db = await _source.database;
+    await db.delete(
+      'day_swaps',
+      where: 'day BETWEEN ? AND ?',
+      whereArgs: [dayKey(from), dayKey(to)],
+    );
+  }
+
+  Future<List<PastWorkout>> pastWorkouts() async {
+    final db = await _source.database;
+    final saved = await db.rawQuery('''
+      SELECT w.*, COUNT(s.id) AS sets, COUNT(DISTINCT s.def_id) AS exercises
+      FROM workouts w LEFT JOIN set_logs s ON s.workout_id = w.id
+      WHERE w.saved = 1
+      GROUP BY w.id
+      ORDER BY w.started_at DESC
+    ''');
+    final loose = await db.rawQuery('''
+      SELECT day, COUNT(*) AS sets, COUNT(DISTINCT def_id) AS exercises
+      FROM set_logs WHERE workout_id IS NULL
+      GROUP BY day
+    ''');
+    final result = [
+      for (final row in saved)
+        PastWorkout(
+          day: DateTime.parse(row['day'] as String),
+          exercises: row['exercises'] as int,
+          sets: row['sets'] as int,
+          workout: Workout.fromRow(row),
+        ),
+      for (final row in loose)
+        PastWorkout(
+          day: DateTime.parse(row['day'] as String),
+          exercises: row['exercises'] as int,
+          sets: row['sets'] as int,
+        ),
+    ];
+    int start(PastWorkout past) =>
+        past.workout?.startedAt.millisecondsSinceEpoch ?? 0;
+    return result..sort((a, b) {
+      final byDay = b.day.compareTo(a.day);
+      return byDay != 0 ? byDay : start(b).compareTo(start(a));
+    });
+  }
+
+  static (String, List<Object?>) _pastSets(PastWorkout past) =>
+      past.workout == null
+      ? ('workout_id IS NULL AND day = ?', [dayKey(past.day)])
+      : ('workout_id = ?', [past.workout!.id]);
+
+  Future<List<PastExercise>> pastExercises(PastWorkout past) async {
+    final db = await _source.database;
+    final (where, args) = _pastSets(past);
+    final rows = await db.rawQuery('''
+      SELECT s.def_id, s.kg, s.amount, d.name, d.kind
+      FROM set_logs s JOIN exercise_defs d ON d.id = s.def_id
+      WHERE $where
+      ORDER BY s.logged_at, s.def_id, s.set_index, s.id
+    ''', args);
+    final grouped = <int, List<Map<String, Object?>>>{};
+    for (final row in rows) {
+      grouped.putIfAbsent(row['def_id'] as int, () => []).add(row);
+    }
+    return [
+      for (final sets in grouped.values)
+        PastExercise(
+          name: sets.first['name'] as String,
+          kind: ExerciseKind.fromName(sets.first['kind'] as String?),
+          session: SessionLog(
+            day: past.day,
+            sets: [
+              for (final row in sets)
+                SetLog(
+                  kg: (row['kg'] as num?)?.toDouble(),
+                  amount: (row['amount'] as num?)?.toDouble(),
+                ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  Future<void> deletePastWorkout(PastWorkout past) async {
+    final workout = past.workout;
+    if (workout != null) return discardWorkout(workout.id);
+    final db = await _source.database;
+    final (where, args) = _pastSets(past);
+    await db.delete('set_logs', where: where, whereArgs: args);
   }
 
   Future<List<ExerciseDef>> catalog() async {
@@ -868,6 +1041,7 @@ class TrainingRepository {
     final db = await _source.database;
     await db.transaction((txn) async {
       await txn.delete('exercises');
+      await txn.delete('day_swaps');
       if (resetDayNames) {
         await txn.update('program_days', {'name': ''});
       }

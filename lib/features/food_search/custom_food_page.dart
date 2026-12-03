@@ -77,6 +77,7 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
   late FoodBasis _basis = widget.food?.basis ?? FoodBasis.grams;
   late FoodCategory? _category = widget.food?.category;
   late String? _imagePath = widget.food?.imagePath;
+  late String? _imageUrl = widget.food?.imageUrl;
   final _variants = <_VariantDraft>[];
   final _removedVariants = <int>[];
   int? _timesEaten;
@@ -109,6 +110,7 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
     _basis.name,
     _category?.name ?? '',
     _imagePath ?? '',
+    _imageUrl ?? '',
     for (final variant in _variants)
       '${variant.label}${variant.per100.calories}${variant.per100.protein}'
           '${variant.per100.carbs}${variant.per100.fat}',
@@ -182,9 +184,16 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
   }
 
   Future<void> _pickImage() async {
-    final name = await pickFoodImage(context, query: _nameController.text);
+    final name = await pickFoodImage(
+      context,
+      query: _nameController.text,
+      removable: _imagePath != null || _imageUrl != null,
+    );
     if (name == null || !mounted) return;
-    setState(() => _imagePath = name);
+    setState(() {
+      _imagePath = name == removedPhoto ? null : name;
+      if (name == removedPhoto) _imageUrl = null;
+    });
     _onEdit();
   }
 
@@ -313,7 +322,7 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
       id: existing?.id,
       name: _nameController.text.trim(),
       barcode: existing?.barcode,
-      imageUrl: existing?.imageUrl,
+      imageUrl: _imageUrl,
       imagePath: _imagePath,
       caloriesPer100g: _per100(_caloriesController),
       proteinPer100g: _per100(_proteinController),
@@ -328,6 +337,9 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
       variant: variant.isEmpty ? null : variant,
     );
     final saved = await _repository.saveCustom(food);
+    if (existing?.imagePath != _imagePath) {
+      await FoodImages.delete(existing?.imagePath);
+    }
     if (_variants.isNotEmpty || _removedVariants.isNotEmpty) {
       await _repository.saveVariants(saved, [
         for (final draft in _variants)
@@ -459,7 +471,7 @@ class _CustomFoodPageState extends State<CustomFoodPage> {
                         )
                       : FoodThumb.image(
                           imagePath: null,
-                          imageUrl: widget.food?.imageUrl,
+                          imageUrl: _imageUrl,
                           category: _category,
                           size: 88,
                         ),

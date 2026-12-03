@@ -22,6 +22,8 @@ class SettingsStore {
   static const _kProteinTarget = 'protein_target';
   static const _kGoalMode = 'goal_mode';
   static const _kGoalTolerance = 'goal_tolerance';
+  static const _kGoalBelow = 'goal_below';
+  static const _kGoalAbove = 'goal_above';
   static const _kVolumeTracking = 'volume_tracking';
   static const _kWeightUnit = 'weight_unit';
   static const _kLengthUnit = 'length_unit';
@@ -111,6 +113,21 @@ class SettingsStore {
   Future<void> setGoalTolerance(int percent) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kGoalTolerance, percent.clamp(0, 50));
+    _bump();
+  }
+
+  Future<(int, int)> goalRange() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (
+      prefs.getInt(_kGoalBelow) ?? defaultGoalMargin,
+      prefs.getInt(_kGoalAbove) ?? defaultGoalMargin,
+    );
+  }
+
+  Future<void> setGoalRange(int below, int above) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kGoalBelow, below);
+    await prefs.setInt(_kGoalAbove, above);
     _bump();
   }
 
