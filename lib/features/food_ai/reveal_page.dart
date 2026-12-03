@@ -287,12 +287,12 @@ class _SpotlightPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final radius = (spot.longestSide / 2).clamp(40.0, size.longestSide) * 1.1;
+    final radius = (spot.longestSide / 2).clamp(90.0, size.longestSide) * 1.3;
     canvas.drawRect(
       Offset.zero & size,
       Paint()
         ..shader = const RadialGradient(
-          colors: [Colors.transparent, Colors.transparent, Color(0xA6000000)],
+          colors: [Colors.transparent, Colors.transparent, Color(0x66000000)],
           stops: [0, 0.55, 1],
         ).createShader(Rect.fromCircle(center: spot.center, radius: radius)),
     );
