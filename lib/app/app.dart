@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:custom_tracker/app/shell.dart';
 import 'package:custom_tracker/app/theme_controller.dart';
 import 'package:custom_tracker/features/setup/setup_page.dart';
+import 'package:custom_tracker/shared/data/server_sync.dart';
 import 'package:custom_tracker/shared/home_widgets.dart';
 import 'package:flutter/material.dart';
 
@@ -50,6 +51,8 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _themes.refresh();
       unawaited(HomeWidgets.sync());
+    } else if (state == AppLifecycleState.paused) {
+      unawaited(ServerSync.instance.syncIfChanged());
     }
   }
 

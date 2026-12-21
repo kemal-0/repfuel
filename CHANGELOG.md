@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Sync your data to your own Repfuel server, so AI apps like Claude or ChatGPT can answer questions about your food and training. Set it up in Profile → Server by scanning the code from the server's admin page.
+- Syncs on its own when you leave the app after logging something, or tap Sync now.
+
 ## 1.1.0
 
 - Swap two workout days for this week only. Your split stays the same.

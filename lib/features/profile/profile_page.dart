@@ -8,6 +8,7 @@ import 'package:custom_tracker/features/profile/export_page.dart';
 import 'package:custom_tracker/features/presets/preset_pages.dart';
 import 'package:custom_tracker/features/profile/foods_page.dart';
 import 'package:custom_tracker/features/profile/meal_names_page.dart';
+import 'package:custom_tracker/features/profile/server_page.dart';
 import 'package:custom_tracker/features/profile/updates_section.dart';
 import 'package:custom_tracker/shared/ai/ai_client.dart';
 import 'package:custom_tracker/shared/ai/ai_provider.dart';
@@ -772,6 +773,24 @@ class _ProfilePageState extends State<ProfilePage> {
                                 : Icons.visibility,
                           ),
                         ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Server',
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.dns_outlined),
+                      title: const Text('Self-hosted server'),
+                      subtitle: const Text(
+                        'Sync your data so AI apps can read it',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ServerPage()),
                       ),
                     ),
                   ],
