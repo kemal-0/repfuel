@@ -49,6 +49,7 @@ The app makes requests only for these features:
 | Unsplash | Picking food photos and checking the key, only with your own key |
 | GitHub | Checking for a newer release, once a day unless turned off, and when you tap Check now |
 | OpenFoodFacts | Product images for foods added before barcode scanning was removed |
+| Your own Repfuel server | Only after you pair it: checking the pairing code, and uploading a gzipped copy of the database when you leave the app after a change or tap Sync now |
 | GitHub (raw.githubusercontent.com) | Reading `food_dbs/index.json` when the food import screen opens, and downloading a listed food database you pick. The bundled starter list works offline |
 
 AI requests time out after 90 seconds and retry up to three times on connection errors and busy responses.
