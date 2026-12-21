@@ -3,19 +3,15 @@ import 'package:custom_tracker/features/weight/data/weight_repository.dart';
 import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/weight_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/test_database.dart';
 
 void main() {
   final weights = WeightRepository(AppDatabase.instance);
   final measurements = MeasurementsRepository(AppDatabase.instance);
 
   setUpAll(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfiNoIsolate;
-    await databaseFactory.deleteDatabase(
-      join(await getDatabasesPath(), 'calory_tracker.db'),
-    );
+    await useTestDatabase();
   });
 
   setUp(() async {

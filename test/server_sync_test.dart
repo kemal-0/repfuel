@@ -9,9 +9,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/test_database.dart';
 
 String code(Map<String, String> json) =>
     pairingPrefix + base64Url.encode(utf8.encode(jsonEncode(json)));
@@ -35,11 +35,7 @@ void main() {
   );
 
   setUpAll(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfiNoIsolate;
-    await databaseFactory.deleteDatabase(
-      join(await getDatabasesPath(), 'calory_tracker.db'),
-    );
+    await useTestDatabase();
     temp = await Directory.systemTemp.createTemp('repfuel-sync');
   });
 

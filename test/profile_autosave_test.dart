@@ -6,19 +6,15 @@ import 'package:custom_tracker/shared/widgets/image_source_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/test_database.dart';
 
 void main() {
   final settings = SettingsStore.instance;
 
   setUpAll(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfiNoIsolate;
-    await databaseFactory.deleteDatabase(
-      join(await getDatabasesPath(), 'calory_tracker.db'),
-    );
+    await useTestDatabase();
   });
 
   setUp(() {

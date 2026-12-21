@@ -5,9 +5,9 @@ import 'package:custom_tracker/shared/data/app_database.dart';
 import 'package:custom_tracker/shared/models/food.dart';
 import 'package:custom_tracker/shared/models/food_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/test_database.dart';
 
 void main() {
   group('streaks', () {
@@ -47,11 +47,7 @@ void main() {
     final target = DateTime(2026, 3, 5);
 
     setUpAll(() async {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfiNoIsolate;
-      await databaseFactory.deleteDatabase(
-        join(await getDatabasesPath(), 'calory_tracker.db'),
-      );
+      await useTestDatabase();
     });
 
     setUp(() async {

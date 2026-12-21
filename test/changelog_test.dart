@@ -34,9 +34,10 @@ void main() {
   });
 
   test('the bundled changelog has a section for the pubspec version', () {
-    final version = RegExp(r'^version: ([\d.]+)', multiLine: true)
-        .firstMatch(File('pubspec.yaml').readAsStringSync())!
-        .group(1);
+    final version = RegExp(
+      r'^version: ([\d.]+)',
+      multiLine: true,
+    ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1);
     final entries = Changelog.parse(File('CHANGELOG.md').readAsStringSync());
     expect(entries.first.version, version);
     expect(entries.first.items, isNotEmpty);
@@ -44,11 +45,8 @@ void main() {
 
   test('unseen covers every version since the last one seen', () {
     final all = Changelog.parse(sample);
-    List<String> versions(String installed, String? seen) => Changelog.unseen(
-      all,
-      installed,
-      seen,
-    ).map((e) => e.version).toList();
+    List<String> versions(String installed, String? seen) =>
+        Changelog.unseen(all, installed, seen).map((e) => e.version).toList();
     expect(versions('1.2.0', '1.0.0'), ['1.2.0', '1.1.0']);
     expect(versions('1.1.0', '1.0.0'), ['1.1.0']);
     expect(versions('1.2.0', null), ['1.2.0']);
@@ -57,19 +55,21 @@ void main() {
 
   Future<BuildContext> host(WidgetTester tester) async {
     late BuildContext ctx;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(builder: (c) {
-        ctx = c;
-        return const Scaffold();
-      }),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            ctx = c;
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
     return ctx;
   }
 
   testWidgets('shows what is new once after an update', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'changelog_seen_version': '1.0.0',
-    });
+    SharedPreferences.setMockInitialValues({'changelog_seen_version': '1.0.0'});
     UpdateChecker.installedVersion = () async => '1.2.0';
     final ctx = await host(tester);
     Changelog.showIfUpdated(ctx);

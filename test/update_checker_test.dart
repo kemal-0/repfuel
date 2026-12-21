@@ -66,20 +66,25 @@ void main() {
     expect(opened, 'a.apk');
   });
 
-  testWidgets('auto check waits a day and respects skipped versions',
-      (tester) async {
+  testWidgets('auto check waits a day and respects skipped versions', (
+    tester,
+  ) async {
     var calls = 0;
     UpdateChecker.latest = () async {
       calls++;
       return const AppRelease(version: '1.1.0', pageUrl: 'p');
     };
     late BuildContext ctx;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(builder: (c) {
-        ctx = c;
-        return const SizedBox();
-      }),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            ctx = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
     UpdateChecker.checkInBackground(ctx);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skip this version'));
